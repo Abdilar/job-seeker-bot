@@ -8,6 +8,7 @@ async function bootstrap(): Promise<void> {
   const repository = new JobRepository()
   const jobService = new JobService(repository)
 
+  // TODO: add all providers
   const providers = [new JobInJaCreator(jobService), new JobVisionCreator(jobService)]
 
   const executionRepository = new CrawlerExecutionRepository()
