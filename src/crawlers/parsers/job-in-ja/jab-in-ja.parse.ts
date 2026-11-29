@@ -70,7 +70,9 @@ export class JobInJaParser implements IJobParserStrategy {
 
       const result = {
         category: category,
-        salary: salary,
+        salary: {
+          raw: salary ?? '',
+        },
         gender: gender,
         skills: skills,
         experience: experience,
