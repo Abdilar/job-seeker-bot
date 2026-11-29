@@ -55,18 +55,18 @@ enum EGender {
 }
 
 model Job {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   title        String
-  url          String    @unique
+  url          String     @unique
   contractType String
   postedAt     DateTime?
   provider     EProvider
   companyId    String
-  company      Company   @relation(fields: [companyId], references: [id])
+  company      Company    @relation(fields: [companyId], references: [id])
   locationId   String
-  location     Location  @relation(fields: [locationId], references: [id])
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  location     Location   @relation(fields: [locationId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
   detail       JobDetail?
 }
 
@@ -100,32 +100,43 @@ model CrawlerExecution {
 }
 
 model JobDetail {
-  id                        String            @id @default(cuid())
-  description               String?
-  category                  String?
-  salary                    String?
-  responsibilities          String[]          @default([])
-  requirements              String[]          @default([])
-  preferredQualifications   String[]          @default([])
-  benefits                  String[]          @default([])
-  skills                    String[]          @default([])
-  gender                    EGender?
-  experience                Experience?
-  education                 EEducationLevel?
-  workMode                  EWorkMode?
-  visaSponsorship           EVisaSponsorship?
-  applicationUrl            String            @unique
+  id                      String            @id @default(cuid())
+  description             String?
+  descriptionCompany      String?
+  category                String?
+  salary                  Salary?
+  gender                  EGender?
+  responsibilities        String[]          @default([])
+  requirements            String[]          @default([])
+  preferredQualifications String[]          @default([])
+  benefits                String[]          @default([])
+  skills                  String[]          @default([])
+  experience              Experience?
+  education               EEducationLevel?
+  workMode                EWorkMode?
+  visaSponsorship         EVisaSponsorship?
+  applicationUrl          String            @unique
 
-  jobId                     String            @unique
-  job                       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobId String @unique
+  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model Experience {
-  id                        String            @id @default(cuid())
-  raw                       String?
-  minYears                  Int?
-  maxYears                  Int?
+  id       String  @id @default(cuid())
+  raw      String?
+  minYears Int?
+  maxYears Int?
 
-  detailId               String            @unique
-  detail                 JobDetail         @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  detailId String    @unique
+  detail   JobDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
+}
+
+model Salary {
+  id  String  @id @default(cuid())
+  raw String?
+  min Int?
+  max Int?
+
+  detailId String    @unique
+  detail   JobDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
 }
