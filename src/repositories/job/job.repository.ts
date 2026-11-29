@@ -163,7 +163,6 @@ export class JobRepository implements IJobRepository {
     const fields = {
       description: data.description,
       category: data.category,
-      salary: data.salary,
       gender: data.gender ? EPrismaGender[data.gender] : undefined,
       responsibilities: data.responsibilities,
       requirements: data.requirements,
