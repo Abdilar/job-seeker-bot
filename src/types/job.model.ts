@@ -31,17 +31,18 @@ export interface IJobFilter {
 
 export interface ICrawledJobDetail {
   description?: string
-  category?: string //
-  salary?: string //
-  gender?: EGender //
+  descriptionCompany?: string
+  category?: string
+  salary?: ISalary
+  gender?: EGender
   responsibilities?: string[]
   requirements?: string[]
   preferredQualifications?: string[]
   benefits?: string[]
   skills?: string[] //
-  experience?: IJobExperience //
-  education?: EEducationLevel //
-  workMode?: EWorkMode //
+  experience?: IJobExperience
+  education?: EEducationLevel
+  workMode?: EWorkMode
   visaSponsorship?: EVisaSponsorship
   applicationUrl: string
 }
@@ -83,4 +84,10 @@ export enum EEducationLevel {
 export enum EGender {
   MAN = 'MAN',
   WOMAN = 'WOMAN',
+}
+
+export interface ISalary {
+  raw: string
+  min?: string
+  max?: string
 }
