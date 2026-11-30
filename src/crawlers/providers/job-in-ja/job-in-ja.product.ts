@@ -5,11 +5,14 @@ import type { IJobProvider } from '../job.model'
 import type { IExtractedJob, ICrawledJobDetail } from '../../../types'
 import { EProvider, type IJob, type ICrawledJob } from '../../../types'
 import type { JobParser } from '../../parsers'
-import { JOB_IN_JA_URL, SUMMERY_ELEMENT_SELECTOR } from './job-in-ja.constant'
+import {
+  DETAIL_ELEMENT_SELECTOR,
+  JOB_IN_JA_URL,
+  SUMMERY_ELEMENT_SELECTOR,
+} from './job-in-ja.constant'
 import { isRecent, randomDelay } from '../../../utilities'
 import { JobExtractionService, type IJobService } from '../../../services'
 import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
-import { DETAIL_ELEMENT_SELECTOR } from '../../parsers/job-in-ja/job-in-ja.constant'
 import { JobExtractionApi } from '../../../api'
 
 export class JobInJaProduct implements IJobProvider {
@@ -24,9 +27,15 @@ export class JobInJaProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
+  async initializeSummery(): Promise<void> {
+    await this.page.goto(JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
+    this.mainSummeryElement = await this.getElement(SUMMERY_ELEMENT_SELECTOR)
+
+    this.lastPage = await this.getLastPage()
+  }
+
   private async getElement(selector: string): Promise<Locator> {
-    const element = this.page.locator(selector)
-    return element
+    return this.page.locator(selector)
   }
 
   private async getLastPage() {
@@ -151,13 +160,6 @@ export class JobInJaProduct implements IJobProvider {
     return jobs
   }
 
-  async initializeSummery(): Promise<void> {
-    await this.page.goto(JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
-    this.mainSummeryElement = await this.getElement(SUMMERY_ELEMENT_SELECTOR)
-
-    this.lastPage = await this.getLastPage()
-  }
-
   async getJobs(): Promise<ICrawledJob[]> {
     return this.mode === ECrawlMode.FULL ? this.getFullJobs() : this.getIncrementalJobs()
   }
@@ -175,7 +177,7 @@ export class JobInJaProduct implements IJobProvider {
     console.log(
       `jobinja provider: getJobsWithoutDetail() -> Found ${jobsWithoutDetail.length} jobs without details.`,
     )
-    const condition = 4
+    const condition = jobsWithoutDetail.length
     // eslint-disable-next-line no-console
     console.log(`jobinja provider: getJobsWithoutDetail() -> condition: ${condition}`)
     for (let index = 0; index < condition; index++) {
