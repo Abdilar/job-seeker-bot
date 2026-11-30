@@ -39,7 +39,7 @@ export interface ICrawledJobDetail {
   requirements?: string[]
   preferredQualifications?: string[]
   benefits?: string[]
-  skills?: string[] //
+  skills?: string[]
   experience?: IJobExperience
   education?: EEducationLevel
   workMode?: EWorkMode
