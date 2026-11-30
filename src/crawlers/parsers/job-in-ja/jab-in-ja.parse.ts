@@ -8,7 +8,6 @@ import type {
 } from '../../../types'
 import { EEducationLevel, EGender, EProvider, EWorkMode } from '../../../types'
 import { TODAY } from '../../../constants'
-import { LOCATION_COUNTRY } from './job-in-ja.constant'
 import type { IJobParserStrategy } from '../job.model'
 import { convertPersianContractTypeToEContractType, toEnglishDigits } from '../../utilities'
 import { convertDaysAgoToJalaliDate, normalizeText } from '../../../utilities'
@@ -215,7 +214,7 @@ export class JobInJaParser implements IJobParserStrategy {
   }
 
   private parseLocation(name: string): ILocation {
-    const country = LOCATION_COUNTRY
+    const country = 'ایران'
     const fullName = name.trim()
     const [province] = fullName.split('،', 2).map((item) => item.trim())
 
