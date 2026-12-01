@@ -10,9 +10,11 @@ import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
 
 import { WAIT_UNTIL } from '../../constants'
 
-import { JOB_IN_JA_URL, SUMMERY_ELEMENT_SELECTOR } from './job-in-ja.constant'
-
-import { DETAIL_ELEMENT_SELECTOR } from '../../parsers/job-in-ja/job-in-ja.constant'
+import {
+  DETAIL_ELEMENT_SELECTOR,
+  JOB_IN_JA_URL,
+  SUMMERY_ELEMENT_SELECTOR,
+} from './job-in-ja.constant'
 
 import type { JobParser } from '../../parsers'
 import type { IJobService } from '../../../services'
@@ -186,7 +188,6 @@ const createJobs = (count: number): IJob[] =>
 
 const createCrawledJobDetail = (overrides: Partial<ICrawledJobDetail> = {}): ICrawledJobDetail => ({
   category: 'Software Engineering',
-  salary: '30000000',
   skills: ['JavaScript'],
   workMode: EWorkMode.ONSITE,
   applicationUrl: 'https://jobinja.ir/jobs/1',

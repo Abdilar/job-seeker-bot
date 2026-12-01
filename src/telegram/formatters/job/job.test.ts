@@ -66,7 +66,6 @@ describe('JobFormatter', () => {
     preferredQualifications: ['Experience with Next.js'],
     skills: ['React', 'TypeScript', 'JavaScript'],
     benefits: ['Health insurance', 'Flexible working hours'],
-    salary: '50,000,000 Toman',
     experience: {
       raw: '3 years',
       minYears: 3,
@@ -479,44 +478,6 @@ describe('JobFormatter', () => {
       const result = formatter.formatDetail(job)
 
       expect(result).not.toContain('📈 سابقه')
-    })
-  })
-
-  describe('formatDetail - salary', () => {
-    it('should include the salary', () => {
-      const job = createJob({
-        detail: createJobDetail({
-          salary: '50,000,000 Toman',
-        }),
-      })
-
-      const result = formatter.formatDetail(job)
-
-      expect(result).toContain('💰 حقوق: <b>50,000,000 Toman</b>\n\n')
-    })
-
-    it('should omit salary when unavailable', () => {
-      const job = createJob({
-        detail: createJobDetail({
-          salary: undefined,
-        }),
-      })
-
-      const result = formatter.formatDetail(job)
-
-      expect(result).not.toContain('💰 حقوق')
-    })
-
-    it('should omit salary when the value is empty', () => {
-      const job = createJob({
-        detail: createJobDetail({
-          salary: '',
-        }),
-      })
-
-      const result = formatter.formatDetail(job)
-
-      expect(result).not.toContain('💰 حقوق')
     })
   })
 

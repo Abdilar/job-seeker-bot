@@ -3,7 +3,6 @@ import type { Locator, Page } from 'playwright'
 
 import { EContractType, EEducationLevel, EGender, EProvider, EWorkMode } from '../../../types'
 
-import { LOCATION_COUNTRY } from './job-in-ja.constant'
 import { normalizeText } from '../../../utilities'
 
 import { JobInJaParser } from './jab-in-ja.parse'
@@ -208,7 +207,7 @@ describe('JobInJaParser', () => {
           englishName: 'Example Company',
         },
         location: {
-          country: LOCATION_COUNTRY,
+          country: 'ایران',
           province: 'تهران',
         },
       })
@@ -425,7 +424,7 @@ describe('JobInJaParser', () => {
         const result = await parser.parseSummary(content)
 
         expect(result?.location).toEqual({
-          country: LOCATION_COUNTRY,
+          country: 'ایران',
           province: expected,
         })
       })
