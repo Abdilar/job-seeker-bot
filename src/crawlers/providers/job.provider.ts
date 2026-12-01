@@ -31,6 +31,12 @@ export abstract class JobProvider {
     return await provider.getJobsByCount(count)
   }
 
+  async crawlJobDetailByCount(count: number) {
+    const provider = await this.initProvider()
+
+    return await provider.getJobsWithoutDetailByCount(count)
+  }
+
   async crawlJobDetail() {
     const provider = await this.initProvider()
 

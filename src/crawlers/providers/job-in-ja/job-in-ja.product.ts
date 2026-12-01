@@ -168,11 +168,11 @@ export class JobInJaProduct implements IJobProvider {
     return await this.fetchJobs(count)
   }
 
-  async getJobsWithoutDetail(): Promise<IJob[]> {
+  async getJobsWithoutDetail(count?: number): Promise<IJob[]> {
     const jobExtractionApi = new JobExtractionApi()
     const jobExtractionService = new JobExtractionService(jobExtractionApi)
 
-    const jobsWithoutDetail = await this.service.getJobsWithoutDetail(EProvider.JOB_IN_JA)
+    const jobsWithoutDetail = await this.service.getJobsWithoutDetail(EProvider.JOB_IN_JA, count)
     // eslint-disable-next-line no-console
     console.log(
       `jobinja provider: getJobsWithoutDetail() -> Found ${jobsWithoutDetail.length} jobs without details.`,
@@ -206,6 +206,10 @@ export class JobInJaProduct implements IJobProvider {
       }
     }
     return jobsWithoutDetail
+  }
+
+  async getJobsWithoutDetailByCount(count: number): Promise<IJob[]> {
+    return await this.getJobsWithoutDetail(count)
   }
 
   private async getJobDetailElement(job: IJob): Promise<Locator> {

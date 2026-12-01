@@ -5,4 +5,5 @@ export interface IJobProvider {
   getJobs(): Promise<ICrawledJob[]>
   getJobsByCount(count: number): Promise<ICrawledJob[]>
   getJobsWithoutDetail(): Promise<IJob[]>
+  getJobsWithoutDetailByCount(count: number): Promise<IJob[]>
 }
