@@ -47,8 +47,8 @@ export class JobService implements IJobService {
     return this.repository.findPaginated(page, limit, filter)
   }
 
-  getJobsWithoutDetail(provider: EProvider): Promise<IJob[]> {
-    return this.repository.findJobsWithoutDetail(provider)
+  getJobsWithoutDetail(provider: EProvider, count?: number): Promise<IJob[]> {
+    return this.repository.findJobsWithoutDetail(provider, count)
   }
 
   getJob(id: string): Promise<IJob | null> {
