@@ -69,7 +69,7 @@ async function crawlDetailJob(service: JobService, eProvider?: EProvider) {
     const providerName = provider.constructor.name.replaceAll('Creator', '')
     // eslint-disable-next-line no-console
     console.log(`Start crawling detail ${providerName} job...`)
-    const jobDetail = await provider.crawlJobDetail()
+    const jobDetail = await provider.crawlJobDetailByCount(3)
     // eslint-disable-next-line no-console
     console.log(`Finish crawling detail ${providerName}`)
     // eslint-disable-next-line no-console
