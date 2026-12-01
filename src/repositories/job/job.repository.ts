@@ -283,7 +283,7 @@ export class JobRepository implements IJobRepository {
     return jobs.map((job) => this.convertPrismaJobToIJob(job))
   }
 
-  async findJobsWithoutDetail(provider: EProvider): Promise<IJob[]> {
+  async findJobsWithoutDetail(provider: EProvider, count?: number): Promise<IJob[]> {
     const jobs = await prisma.job.findMany({
       where: {
         detail: {
@@ -291,6 +291,7 @@ export class JobRepository implements IJobRepository {
         },
         provider: provider,
       },
+      take: count,
       orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
       include: {
         company: true,
