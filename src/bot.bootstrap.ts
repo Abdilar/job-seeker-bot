@@ -17,6 +17,6 @@ if (!telegramBotToken) {
 const telegramBot = new TelegramBot(telegramBotToken, jobService)
 telegramBot.start().catch((error) => {
   // eslint-disable-next-line no-console
-  console.error('Telegram bot failed:', error)
+  console.error('Telegram bot failed', error)
   process.exitCode = 1
 })
