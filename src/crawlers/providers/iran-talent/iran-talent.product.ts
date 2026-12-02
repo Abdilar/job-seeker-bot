@@ -57,7 +57,8 @@ export class IranTalentProduct implements IJobProvider {
 
   private async getLastPage(): Promise<number> {
     const state = await this.readSearchState()
-    const lastPage = Number(state?.serverSideSearchResult?.data?.last_page)
+    const searchResult = this.findSearchResult(state)
+    const lastPage = Number(searchResult?.data?.last_page)
 
     if (Number.isInteger(lastPage) && lastPage > 0) {
       return lastPage
@@ -208,6 +209,63 @@ export class IranTalentProduct implements IJobProvider {
     return jobs
   }
 
+  // NOTE: Angular can keep the search result under a generated state key; look for the result object instead of assuming it is always at the root.
+  private findSearchResult(
+    state: IIranTalentSearchState | undefined,
+  ): IIranTalentSearchState['serverSideSearchResult'] {
+    if (!state) {
+      return undefined
+    }
+
+    if (state.serverSideSearchResult) {
+      return state.serverSideSearchResult
+    }
+
+    const visited = new WeakSet()
+
+    const walk = (
+      node: unknown,
+      depth: number,
+    ): IIranTalentSearchState['serverSideSearchResult'] => {
+      if (!node || typeof node !== 'object' || depth > 6) {
+        return undefined
+      }
+
+      if (visited.has(node)) {
+        return undefined
+      }
+
+      visited.add(node)
+
+      const record = node as Record<string, unknown>
+      const data = record.data
+
+      if (data && typeof data === 'object') {
+        const dataRecord = data as Record<string, unknown>
+
+        if (
+          dataRecord.last_page !== undefined ||
+          Array.isArray(dataRecord.data) ||
+          Array.isArray(record.boosted_positions)
+        ) {
+          return record as IIranTalentSearchState['serverSideSearchResult']
+        }
+      }
+
+      for (const value of Object.values(record)) {
+        const result = walk(value, depth + 1)
+
+        if (result) {
+          return result
+        }
+      }
+
+      return undefined
+    }
+
+    return walk(state, 0)
+  }
+
   // NOTE: IranTalent prerenders `script#ng-state` only for non-browser user agents, so a headed run gets the client-rendered shell and every job of the page falls back to the card-level default.
   private async readSearchState(): Promise<IIranTalentSearchState | undefined> {
     if (this.searchStateLoaded) {
@@ -259,12 +317,7 @@ export class IranTalentProduct implements IJobProvider {
   private async readContractTypes(): Promise<Map<string, EContractType>> {
     const contractTypes = new Map<string, EContractType>()
     const state = await this.readSearchState()
-
-    if (!state) {
-      return contractTypes
-    }
-
-    const { serverSideSearchResult } = state
+    const serverSideSearchResult = this.findSearchResult(state)
 
     if (!serverSideSearchResult?.data) {
       this.warnSearchStateFallback('incomplete')

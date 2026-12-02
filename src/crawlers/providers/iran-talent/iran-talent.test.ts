@@ -251,6 +251,50 @@ describe('IranTalentProduct', () => {
       })
     })
 
+    it('finds the search result when it is nested under a state key', async () => {
+      const nestedState = JSON.stringify({
+        '2554424521': { b: { lookups_with_positions: {} } },
+        result: JSON.parse(searchState([{ id: 186192, titleFarsi: 'نیمه وقت' }], [], 3)) as Record<
+          string,
+          unknown
+        >,
+      })
+
+      setupPage(1, ['1'], nestedState)
+
+      parserParseMock.mockResolvedValue(createJob('Job', oldDate))
+
+      const provider = createProvider(ECrawlMode.FULL)
+
+      await provider.initialize()
+
+      const jobs = await provider.getJobs()
+
+      expect(jobs).toHaveLength(3)
+      expect(await parseContractType('/job/graphic-designer/186192')).toBe(EContractType.PART_TIME)
+    })
+
+    it('falls back when the state only contains lookup data', async () => {
+      const lookupOnlyState = JSON.stringify({
+        '2554424521': {
+          b: { lookups_with_positions: { industries: [{ id: 259, title: 'Manufacturing' }] } },
+        },
+      })
+
+      setupPage(1, ['2'], lookupOnlyState)
+
+      parserParseMock.mockResolvedValue(createJob('Job', oldDate))
+
+      const provider = createProvider(ECrawlMode.FULL)
+
+      await provider.initialize()
+
+      const jobs = await provider.getJobs()
+
+      expect(jobs).toHaveLength(2)
+      expect(await parseContractType('/job/graphic-designer/186192')).toBe(EContractType.FULL_TIME)
+    })
+
     it('takes the last page from the largest pagination button, not the last one', async () => {
       setupPage(1, ['3', '1', '2'])
 
