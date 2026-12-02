@@ -36,7 +36,8 @@ export class IranTalentProduct implements IJobProvider {
     await this.waitForJobs()
     this.mainElement = this.getElement(MAIN_ELEMENT_SELECTOR)
 
-    this.lastPage = await this.getLastPage()
+    // NOTE: The search state can lag one page behind the rendered paginator, so the page count comes from the DOM.
+    this.lastPage = await this.getLastPageFromPagination()
   }
 
   private getElement(selector: string): Locator {
@@ -53,19 +54,6 @@ export class IranTalentProduct implements IJobProvider {
     } catch {
       throw new Error(`IranTalent Provider: Job cards have not been rendered.`)
     }
-  }
-
-  private async getLastPage(): Promise<number> {
-    const state = await this.readSearchState()
-    const searchResult = this.findSearchResult(state)
-    const lastPage = Number(searchResult?.data?.last_page)
-
-    if (Number.isInteger(lastPage) && lastPage > 0) {
-      return lastPage
-    }
-
-    // NOTE: The paginator always renders the last page number, while the total job count divided by a page size would misread it because IranTalent pads some pages with boosted cards.
-    return this.getLastPageFromPagination()
   }
 
   private async getLastPageFromPagination(): Promise<number> {

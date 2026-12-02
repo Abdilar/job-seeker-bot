@@ -234,8 +234,8 @@ describe('IranTalentProduct', () => {
   })
 
   describe('FULL mode', () => {
-    it('takes the last page from the search state instead of the pagination', async () => {
-      setupPage(1, ['1'], searchState([], [], 3))
+    it('uses the paginator even when the search state reports an older last_page', async () => {
+      setupPage(1, ['1', '78'], searchState([], [], 77))
 
       parserParseMock.mockResolvedValue(createJob('Job', oldDate))
 
@@ -243,18 +243,17 @@ describe('IranTalentProduct', () => {
 
       await provider.initialize()
 
-      const jobs = await provider.getJobs()
+      await provider.getJobs()
 
-      expect(jobs).toHaveLength(3)
-      expect(gotoMock).toHaveBeenLastCalledWith(`${IRAN_TALENT_URL}&page=3`, {
+      expect(gotoMock).toHaveBeenLastCalledWith(`${IRAN_TALENT_URL}&page=78`, {
         waitUntil: WAIT_UNTIL,
       })
     })
 
-    it('finds the search result when it is nested under a state key', async () => {
+    it('reads contract types when the search result is nested under a state key', async () => {
       const nestedState = JSON.stringify({
         '2554424521': { b: { lookups_with_positions: {} } },
-        result: JSON.parse(searchState([{ id: 186192, titleFarsi: 'نیمه وقت' }], [], 3)) as Record<
+        result: JSON.parse(searchState([{ id: 186192, titleFarsi: 'نیمه وقت' }])) as Record<
           string,
           unknown
         >,
@@ -270,11 +269,11 @@ describe('IranTalentProduct', () => {
 
       const jobs = await provider.getJobs()
 
-      expect(jobs).toHaveLength(3)
+      expect(jobs).toHaveLength(1)
       expect(await parseContractType('/job/graphic-designer/186192')).toBe(EContractType.PART_TIME)
     })
 
-    it('falls back when the state only contains lookup data', async () => {
+    it('uses pagination and full-time when the state only contains lookup data', async () => {
       const lookupOnlyState = JSON.stringify({
         '2554424521': {
           b: { lookups_with_positions: { industries: [{ id: 259, title: 'Manufacturing' }] } },
