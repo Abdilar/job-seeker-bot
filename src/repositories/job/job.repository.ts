@@ -57,7 +57,6 @@ export class JobRepository implements IJobRepository {
       ...data,
       salary: data.salary ?? null,
       postedAt: data.postedAt ?? null,
-      lastSeenAt: new Date(),
       provider: prismaProviderMap[data.provider],
       company: {
         connectOrCreate: {
@@ -95,12 +94,7 @@ export class JobRepository implements IJobRepository {
       postedAt: data.postedAt ? new Date(data.postedAt) : undefined,
       provider: domainProviderMap[data.provider],
       status: prismaJobStatusToDomainMap[data.status],
-      lastSeenAt: data.lastSeenAt ? new Date(data.lastSeenAt) : undefined,
       lastVerifiedAt: data.lastVerifiedAt ? new Date(data.lastVerifiedAt) : undefined,
-      expiredAt: data.expiredAt ? new Date(data.expiredAt) : undefined,
-      expiryReason: data.expiryReason ?? undefined,
-      removalReason: data.removalReason ?? undefined,
-      archivedAt: data.archivedAt ? new Date(data.archivedAt) : undefined,
       createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
       updatedAt: data.updatedAt ? new Date(data.updatedAt) : undefined,
       salary: data.salary ?? undefined,
@@ -121,7 +115,6 @@ export class JobRepository implements IJobRepository {
         contractType: data.contractType,
         salary: data.salary,
         postedAt: data.postedAt,
-        lastSeenAt: new Date(),
       },
       include: {
         company: true,
@@ -158,7 +151,6 @@ export class JobRepository implements IJobRepository {
               contractType: job.contractType,
               salary: job.salary,
               postedAt: job.postedAt,
-              lastSeenAt: new Date(),
             },
           }),
         )
@@ -255,13 +247,10 @@ export class JobRepository implements IJobRepository {
     const result = await prisma.job.updateMany({
       where: {
         status: EPrismaJobStatus.ACTIVE,
-        archivedAt: null,
         postedAt: { lt: cutoff },
       },
       data: {
         status: EPrismaJobStatus.EXPIRED,
-        expiredAt: new Date(),
-        expiryReason: 'ttl',
       },
     })
 
@@ -269,17 +258,11 @@ export class JobRepository implements IJobRepository {
   }
 
   async updateVerification(id: string, update: IJobVerificationUpdate): Promise<void> {
-    const isActive = update.status === EJobStatus.ACTIVE
-    const isRemoved = update.status === EJobStatus.REMOVED
-
     await prisma.job.update({
       where: { id },
       data: {
         status: jobStatusToPrismaMap[update.status],
         lastVerifiedAt: update.checkedAt,
-        expiredAt: isActive ? null : update.checkedAt,
-        expiryReason: isActive || isRemoved ? null : (update.reason ?? null),
-        removalReason: isRemoved ? (update.reason ?? null) : null,
       },
     })
   }
@@ -312,7 +295,6 @@ export class JobRepository implements IJobRepository {
       ...(filter?.contractType && { contractType: filter.contractType }),
       ...(filter?.provider && { provider: prismaProviderMap[filter.provider] }),
       status: jobStatusToPrismaMap[status],
-      ...(filter?.includeArchived ? {} : { archivedAt: null }),
     }
   }
 }

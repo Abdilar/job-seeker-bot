@@ -9,7 +9,6 @@ export type PrismaJobType = Job & {
 export interface IJobVerificationUpdate {
   status: EJobStatus
   checkedAt: Date
-  reason?: string
 }
 
 export interface IJobRepository {

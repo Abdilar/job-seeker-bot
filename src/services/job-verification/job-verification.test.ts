@@ -62,11 +62,9 @@ describe('JobVerificationService', () => {
     expect(updateVerificationMock).toHaveBeenCalledWith(job.id, {
       status: EJobStatus.EXPIRED,
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
-      reason: 'source-expired',
     })
     expect(result).toMatchObject({
       status: EJobStatus.EXPIRED,
-      expiryReason: 'source-expired',
       lastVerifiedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
   })

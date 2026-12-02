@@ -21,12 +21,7 @@ export interface ICrawledJob extends IBaseJob {
 export interface IJob extends ICrawledJob {
   id: string
   status: EJobStatus
-  lastSeenAt?: Date
   lastVerifiedAt?: Date
-  expiredAt?: Date
-  expiryReason?: string
-  removalReason?: string
-  archivedAt?: Date
   createdAt?: Date
   updatedAt?: Date
 }
@@ -35,5 +30,4 @@ export interface IJobFilter {
   contractType?: EContractType
   provider?: EProvider
   status?: EJobStatus
-  includeArchived?: boolean
 }

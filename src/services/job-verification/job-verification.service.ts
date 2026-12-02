@@ -33,19 +33,12 @@ export class JobVerificationService implements IJobVerificationService {
     await this.repository.updateVerification(job.id, {
       status: check.status,
       checkedAt: check.checkedAt,
-      reason: check.reason,
     })
 
     return {
       ...job,
       status: check.status,
       lastVerifiedAt: check.checkedAt,
-      expiredAt: check.status === EJobStatus.ACTIVE ? undefined : check.checkedAt,
-      expiryReason:
-        check.status === EJobStatus.EXPIRED || check.status === EJobStatus.CLOSED
-          ? check.reason
-          : undefined,
-      removalReason: check.status === EJobStatus.REMOVED ? check.reason : undefined,
     }
   }
 

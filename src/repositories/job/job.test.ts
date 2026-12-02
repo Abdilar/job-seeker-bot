@@ -51,12 +51,7 @@ const prismaJob: Job & { company: Company; location: Location } = {
   postedAt: new Date('2026-11-01T10:00:00.000Z'),
   provider: PrismaProvider.JOB_IN_JA,
   status: PrismaJobStatus.ACTIVE,
-  lastSeenAt: new Date('2026-11-18T10:00:00.000Z'),
   lastVerifiedAt: null,
-  expiredAt: null,
-  expiryReason: null,
-  removalReason: null,
-  archivedAt: null,
   companyId: company.id,
   company,
   locationId: location.id,
@@ -83,43 +78,30 @@ describe('JobRepository status support', () => {
     const updateArgs = jobMock.updateMany.mock.calls[0]?.[0] as {
       where: {
         status: PrismaJobStatus
-        archivedAt: null
         postedAt: { lt: Date }
       }
       data: {
         status: PrismaJobStatus
-        expiredAt: Date
-        expiryReason: string
       }
     }
 
     expect(updateArgs.where).toEqual({
       status: PrismaJobStatus.ACTIVE,
-      archivedAt: null,
       postedAt: { lt: cutoff },
     })
     expect(updateArgs.data.status).toBe(PrismaJobStatus.EXPIRED)
-    expect(updateArgs.data.expiredAt).toBeInstanceOf(Date)
-    expect(updateArgs.data.expiryReason).toBe('ttl')
   })
 
   it('updates the verification fields of an inactive job', async () => {
     const checkedAt = new Date('2026-11-23T10:00:00.000Z')
 
-    await repository.updateVerification('job-1', {
-      status: EJobStatus.EXPIRED,
-      checkedAt,
-      reason: 'source-expired',
-    })
+    await repository.updateVerification('job-1', { status: EJobStatus.EXPIRED, checkedAt })
 
     expect(jobMock.update).toHaveBeenCalledWith({
       where: { id: 'job-1' },
       data: {
         status: PrismaJobStatus.EXPIRED,
         lastVerifiedAt: checkedAt,
-        expiredAt: checkedAt,
-        expiryReason: 'source-expired',
-        removalReason: null,
       },
     })
   })
@@ -135,23 +117,20 @@ describe('JobRepository status support', () => {
     })
   })
 
-  it('filters the public list to active, non-archived jobs by default', async () => {
+  it('filters the public list to active jobs by default', async () => {
     jobMock.findMany.mockResolvedValue([prismaJob])
 
     const jobs = await repository.findPaginated(1, 15)
 
     expect(jobMock.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { status: PrismaJobStatus.ACTIVE, archivedAt: null },
-      }),
+      expect.objectContaining({ where: { status: PrismaJobStatus.ACTIVE } }),
     )
     expect(jobs[0].status).toBe(EJobStatus.ACTIVE)
   })
 
-  it('honors an explicit status and archive filter', async () => {
+  it('honors an explicit status filter', async () => {
     await repository.findPaginated(1, 15, {
       status: EJobStatus.EXPIRED,
-      includeArchived: true,
       provider: EProvider.JOB_IN_JA,
       contractType: EContractType.FULL_TIME,
     })
@@ -174,7 +153,6 @@ describe('JobRepository status support', () => {
 
     expect(job).toMatchObject({
       status: EJobStatus.ACTIVE,
-      lastSeenAt: prismaJob.lastSeenAt,
     })
   })
 })
