@@ -20,7 +20,7 @@ export class JobFormatter implements IJobFormatter {
         return `
 <b>${jobIndex}. ${job.title}</b>
 ${job.company.fullName}
-${CONTRACT_TYPE_MAP[job.contractType]}
+${CONTRACT_TYPE_MAP[job.contractType]} | ${PROVIDER_MAP[job.provider]} | ${toJalali(job.postedAt ?? new Date())}
       `
       })
       .join('\n')
@@ -58,7 +58,6 @@ ${job.detail?.description}
         '📈 سابقه',
         job.detail?.experience?.raw ? job.detail.experience.raw : undefined,
       ) +
-      this.getJobDetailAttribute('💰 حقوق', job.detail?.salary ? job.detail.salary : undefined) +
       this.getJobDetailAttribute('📍 موقعیت', `${job.location.country}, ${job.location.province}`) +
       this.getJobDetailAttribute(
         '📄 نوع قرارداد',
