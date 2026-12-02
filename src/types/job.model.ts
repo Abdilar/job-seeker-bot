@@ -1,6 +1,7 @@
 import { ICompany } from './company.model'
 import { EContractType } from './contract.model'
 import { ILocation } from './location.model'
+import { EJobStatus } from './job-status.model'
 import { EProvider } from './provider.model'
 
 interface IBaseJob {
@@ -19,8 +20,8 @@ export interface ICrawledJob extends IBaseJob {
 
 export interface IJob extends ICrawledJob {
   id: string
-  // locationId: string
-  // companyId: string
+  status: EJobStatus
+  lastVerifiedAt?: Date
   createdAt?: Date
   updatedAt?: Date
 }
@@ -28,4 +29,5 @@ export interface IJob extends ICrawledJob {
 export interface IJobFilter {
   contractType?: EContractType
   provider?: EProvider
+  status?: EJobStatus
 }
