@@ -130,6 +130,6 @@ describe('bot bootstrap', () => {
 
     expect(startMock).toHaveBeenCalledOnce()
 
-    expect(consoleErrorMock).toHaveBeenCalledWith('Telegram bot failed:', error)
+    expect(consoleErrorMock).toHaveBeenCalledWith('Telegram bot failed', error)
   })
 })
