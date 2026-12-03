@@ -6,7 +6,6 @@ import {
   COMPANY_SELECTOR,
   JOB_ID_PATTERN,
   JOB_VISION_ORIGIN,
-  LOCATION_COUNTRY,
   LOCATION_SELECTOR,
   PART_TIME_SELECTOR,
   PASSED_DAYS_SELECTOR,
@@ -16,6 +15,7 @@ import {
 import type { IJobParserStrategy } from '../job.model'
 import { toEnglishDigits } from '../../utilities'
 import { convertDaysAgoToJalaliDate } from '../../../utilities'
+import { IRAN_LOCATION } from '../../constants'
 
 export class JobVisionParser implements IJobParserStrategy {
   async parseSummary(content: Locator): Promise<ICrawledJob | undefined> {
@@ -102,7 +102,7 @@ export class JobVisionParser implements IJobParserStrategy {
   // NOTE: `Location` has no city column, so the card's city text lands in `province`;
   private parseLocation(city: string): ILocation {
     return {
-      country: LOCATION_COUNTRY,
+      country: IRAN_LOCATION,
       province: city.trim(),
     }
   }
