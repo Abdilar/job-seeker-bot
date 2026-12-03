@@ -4,6 +4,6 @@ export interface IJobProvider {
   initializeSummery(): Promise<void>
   getJobs(): Promise<ICrawledJob[]>
   getJobsByCount(count: number): Promise<ICrawledJob[]>
-  getJobsWithoutDetail(): Promise<IJob[]>
+  getJobsWithoutDetail(count?: number): Promise<IJob[]>
   getJobsWithoutDetailByCount(count: number): Promise<IJob[]>
 }

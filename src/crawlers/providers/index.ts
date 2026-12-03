@@ -1,6 +1,5 @@
 export * from './job.provider'
-
+export * from './job.model'
 export * from './job-in-ja'
 export * from './job-vision'
-
-export * from './job.model'
+export * from './iran-talent'
