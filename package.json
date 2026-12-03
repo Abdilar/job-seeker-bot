@@ -1,6 +1,6 @@
 {
   "name": "job-seeker-telegram-bot",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "main": "index.js",
   "scripts": {
     "crawl:job-summary": "tsc & node dist/crawler-job.bootstrap.js --job-mode=summary --provider=job_in_ja",
@@ -16,7 +16,7 @@
     "commit": "cz",
     "start:bot": "node dist/bot.bootstrap.js",
     "start:crawler-incremental": "node dist/crawler-incremental.bootstrap.js",
-    "start:crawler-full": "node dist/crawler-full.bootstrap.js",
+    "start:crawler-full": "node dist/crawler-full.bootstrap.js --mode=full",
     "test": "vitest",
     "test:run": "dotenv -e .env -- vitest run --config vitest.config.mjs",
     "test:db:migrate": "dotenv -e .env.test -- prisma migrate deploy",
