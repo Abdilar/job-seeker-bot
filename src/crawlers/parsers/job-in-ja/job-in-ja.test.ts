@@ -6,6 +6,7 @@ import { EContractType, EEducationLevel, EGender, EProvider, EWorkMode } from '.
 import { normalizeText } from '../../../utilities'
 
 import { JobInJaParser } from './jab-in-ja.parse'
+import { IRAN_LOCATION } from '../../constants'
 
 // --------------------------------------------------
 // Locator Mock
@@ -207,7 +208,7 @@ describe('JobInJaParser', () => {
           englishName: 'Example Company',
         },
         location: {
-          country: 'ایران',
+          country: IRAN_LOCATION,
           province: 'تهران',
         },
       })
@@ -424,7 +425,7 @@ describe('JobInJaParser', () => {
         const result = await parser.parseSummary(content)
 
         expect(result?.location).toEqual({
-          country: 'ایران',
+          country: IRAN_LOCATION,
           province: expected,
         })
       })

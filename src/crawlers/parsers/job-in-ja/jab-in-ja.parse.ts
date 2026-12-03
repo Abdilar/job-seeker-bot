@@ -11,6 +11,7 @@ import { TODAY } from '../../../constants'
 import type { IJobParserStrategy } from '../job.model'
 import { convertPersianContractTypeToEContractType, toEnglishDigits } from '../../utilities'
 import { convertDaysAgoToJalaliDate, normalizeText } from '../../../utilities'
+import { IRAN_LOCATION } from '../../constants'
 
 export class JobInJaParser implements IJobParserStrategy {
   constructor(private readonly page: Page) {}
@@ -214,7 +215,7 @@ export class JobInJaParser implements IJobParserStrategy {
   }
 
   private parseLocation(name: string): ILocation {
-    const country = 'ایران'
+    const country = IRAN_LOCATION
     const fullName = name.trim()
     const [province] = fullName.split('،', 2).map((item) => item.trim())
 
