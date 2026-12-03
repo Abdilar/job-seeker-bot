@@ -7,11 +7,10 @@ import type { JobParser } from '../../parsers'
 import {
   DETAIL_ELEMENT_SELECTOR,
   JOB_ELEMENT_SELECTOR,
-  JOB_VISION_RENDER_TIMEOUT,
   JOB_VISION_URL,
   SUMMERY_ELEMENT_SELECTOR,
 } from './job-vision.constant'
-import { isRecent, randomDelay } from '../../../utilities'
+import { getElement, isRecent, randomDelay, waitForElements } from '../../../utilities'
 import { toEnglishDigits } from '../../utilities'
 import { JobExtractionService, type IJobService } from '../../../services'
 import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
@@ -33,30 +32,14 @@ export class JobVisionProduct implements IJobProvider {
     // NOTE: The list is cached in sessionStorage, so `?page=` is ignored unless the cache is cleared on every navigation.
     await this.page.addInitScript('sessionStorage.clear()')
     await this.page.goto(JOB_VISION_URL, { waitUntil: WAIT_UNTIL })
-    await this.waitForJobs()
-    this.mainSummeryElement = this.getElement(SUMMERY_ELEMENT_SELECTOR)
+    await waitForElements(this.page, 'job-card > a')
+    this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPage()
   }
 
-  private getElement(selector: string): Locator {
-    return this.page.locator(selector)
-  }
-
-  private async waitForJobs(): Promise<void> {
-    try {
-      // NOTE: Cards hydrate after the document is ready, so a successful navigation alone does not mean they exist.
-      await this.page
-        .locator('job-card > a')
-        .first()
-        .waitFor({ state: 'visible', timeout: JOB_VISION_RENDER_TIMEOUT })
-    } catch {
-      throw new Error(`Jobvision Provider: Job cards have not been rendered.`)
-    }
-  }
-
   private async getLastPage() {
-    const totalJobElements = this.getElement('.seo-title').first()
+    const totalJobElements = getElement(this.page, '.seo-title').first()
 
     if (!(await totalJobElements.count())) {
       return 1
@@ -83,8 +66,8 @@ export class JobVisionProduct implements IJobProvider {
       await this.page.goto(`${JOB_VISION_URL}&page=${this.currentPage}`, {
         waitUntil: WAIT_UNTIL,
       })
-      await this.waitForJobs()
-      this.mainSummeryElement = this.getElement(SUMMERY_ELEMENT_SELECTOR)
+      await waitForElements(this.page, 'job-card > a')
+      this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
     }
   }
 
@@ -94,7 +77,7 @@ export class JobVisionProduct implements IJobProvider {
     for (let page = 1; page <= this.lastPage; page++) {
       try {
         // eslint-disable-next-line no-console
-        console.info(`Jobvision Provider: Fetching page "${page}"`)
+        console.info(`JobVision Provider: Fetching page "${page}"`)
         const items = await this.fetchJobs()
         jobs.push(...items)
 
@@ -103,7 +86,7 @@ export class JobVisionProduct implements IJobProvider {
         }
 
         // eslint-disable-next-line no-console
-        console.info(`Jobvision Provider: Fetch has been done.`, {
+        console.info(`JobVision Provider: Fetch has been done.`, {
           page,
           lastPage: this.lastPage,
           fetched: items.length,
@@ -128,7 +111,7 @@ export class JobVisionProduct implements IJobProvider {
     for (let page = 1; shouldContinue && page <= this.lastPage; page++) {
       try {
         // eslint-disable-next-line no-console
-        console.info(`Jobvision Provider: Fetching page "${page}"`)
+        console.info(`JobVision Provider: Fetching page "${page}"`)
         const items = await this.fetchJobs()
         const recentJobs = items.filter(
           (item) => !item.postedAt || isRecent(item.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE),
@@ -139,7 +122,7 @@ export class JobVisionProduct implements IJobProvider {
           ? !lastJob.postedAt || isRecent(lastJob.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE)
           : false
         // eslint-disable-next-line no-console
-        console.info(`Jobvision Provider: Fetch has been done.`, {
+        console.info(`JobVision Provider: Fetch has been done.`, {
           page,
           lastPage: this.lastPage,
           fetched: items.length,
@@ -165,7 +148,7 @@ export class JobVisionProduct implements IJobProvider {
 
   private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
     if (!this.mainSummeryElement) {
-      throw new Error(`mainElement is required: ${this.mainSummeryElement}`)
+      throw new Error(`mainSummeryElement is required: ${this.mainSummeryElement}`)
     }
     const jobElements = this.mainSummeryElement.locator(JOB_ELEMENT_SELECTOR)
     const jobCount = count ?? (await jobElements.count())
