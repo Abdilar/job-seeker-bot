@@ -10,7 +10,7 @@ import {
   JOB_IN_JA_URL,
   SUMMERY_ELEMENT_SELECTOR,
 } from './job-in-ja.constant'
-import { isRecent, randomDelay } from '../../../utilities'
+import { getElement, isRecent, randomDelay } from '../../../utilities'
 import { JobExtractionService, type IJobService } from '../../../services'
 import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
 import { JobExtractionApi } from '../../../api'
@@ -29,17 +29,13 @@ export class JobInJaProduct implements IJobProvider {
 
   async initializeSummery(): Promise<void> {
     await this.page.goto(JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
-    this.mainSummeryElement = await this.getElement(SUMMERY_ELEMENT_SELECTOR)
+    this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPage()
   }
 
-  private async getElement(selector: string): Promise<Locator> {
-    return this.page.locator(selector)
-  }
-
   private async getLastPage() {
-    const paginationElements = await this.getElement('#js-jobSearchPaginator ul > li')
+    const paginationElements = getElement(this.page, '#js-jobSearchPaginator ul > li')
     const paginationElementsTotal = await paginationElements.count()
 
     if (!paginationElementsTotal) {
@@ -60,7 +56,7 @@ export class JobInJaProduct implements IJobProvider {
       await this.page.goto(`${JOB_IN_JA_URL}&page=${this.currentPage}`, {
         waitUntil: WAIT_UNTIL,
       })
-      this.mainSummeryElement = await this.getElement(SUMMERY_ELEMENT_SELECTOR)
+      this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
     }
   }
 
