@@ -13,7 +13,7 @@ export class JobHandler implements IJobHandler {
   constructor(
     private readonly jobService: IJobService,
     private readonly jobRenderer: IJobRenderer,
-    private readonly verificationService?: IJobVerificationService,
+    private readonly verificationService: IJobVerificationService,
   ) {}
 
   register(bot: Bot<TelegramContextType>): void {
@@ -43,9 +43,7 @@ export class JobHandler implements IJobHandler {
 
     await context.answerCallbackQuery()
 
-    if (this.verificationService) {
-      job = await this.verificationService.verify(job)
-    }
+    job = await this.verificationService.verify(job)
 
     const message = this.jobFormatter.formatDetail(job)
     const keyboard = this.detailsKeyboard.create(job.url, page)

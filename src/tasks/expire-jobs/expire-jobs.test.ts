@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { IJobExpirationService } from '../../services'
+import type { IJobRepository } from '../../repositories/job'
 import { ExpireJobsTask } from './expire-jobs.task'
 
 describe('ExpireJobsTask', () => {
-  const expireOlderThanMock = vi.fn<IJobExpirationService['expireOlderThan']>()
-  const service = {
+  const expireOlderThanMock = vi.fn<IJobRepository['expireOlderThan']>()
+  const repository = {
     expireOlderThan: expireOlderThanMock,
-  } as unknown as IJobExpirationService
+  } as unknown as IJobRepository
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -22,19 +22,16 @@ describe('ExpireJobsTask', () => {
 
   it('expires jobs older than the configured TTL', async () => {
     expireOlderThanMock.mockResolvedValue(12)
-    const task = new ExpireJobsTask(service, { ttlDays: 30 })
+    const task = new ExpireJobsTask(repository, 30)
 
-    const result = await task.run()
+    const expired = await task.run()
 
     expect(expireOlderThanMock).toHaveBeenCalledWith(new Date('2026-10-22T10:00:00.000Z'))
-    expect(result).toEqual({
-      cutoff: new Date('2026-10-22T10:00:00.000Z'),
-      expired: 12,
-    })
+    expect(expired).toBe(12)
   })
 
   it('supports a different TTL', async () => {
-    const task = new ExpireJobsTask(service, { ttlDays: 7 })
+    const task = new ExpireJobsTask(repository, 7)
 
     await task.run()
 

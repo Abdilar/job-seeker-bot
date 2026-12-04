@@ -54,7 +54,6 @@ model Job {
   updatedAt      DateTime   @updatedAt
 
   @@index([status, postedAt])
-  @@index([provider, status, postedAt])
 }
 
 model Company {

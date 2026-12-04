@@ -11,7 +11,7 @@ export class TelegramBot implements ITelegramBot {
   constructor(
     token: string,
     private readonly jobService: IJobService,
-    private readonly verificationService?: IJobVerificationService,
+    private readonly verificationService: IJobVerificationService,
   ) {
     this.bot = new Bot<TelegramContextType>(token)
     this.bot.use(

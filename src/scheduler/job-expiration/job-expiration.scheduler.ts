@@ -1,35 +1,21 @@
 import cron from 'node-cron'
 import { JOB_POSTING_TIMEZONE } from '../../crawlers/constants'
-import type { IExpireJobsTask } from '../../tasks'
+import type { ExpireJobsTask } from '../../tasks'
+
+const SCHEDULE_TIME = '0 3 * * *'
 
 export class JobExpirationScheduler {
-  private isRunning = false
-
-  constructor(
-    private readonly expireJobs: IExpireJobsTask,
-    private readonly scheduleTime = process.env.JOB_EXPIRATION_SCHEDULE_TIME ?? '0 3 * * *',
-  ) {}
+  constructor(private readonly expireJobs: Pick<ExpireJobsTask, 'run'>) {}
 
   start(): void {
     cron.schedule(
-      this.scheduleTime,
+      SCHEDULE_TIME,
       async () => {
-        if (this.isRunning) {
-          // eslint-disable-next-line no-console
-          console.log('Job expiration is already running. Skipping...')
-
-          return
-        }
-
-        this.isRunning = true
-
         try {
           await this.expireJobs.run()
         } catch (error) {
           // eslint-disable-next-line no-console
           console.error('Job expiration failed:', error)
-        } finally {
-          this.isRunning = false
         }
       },
       {
@@ -38,6 +24,6 @@ export class JobExpirationScheduler {
     )
 
     // eslint-disable-next-line no-console
-    console.log(`Job expiration scheduler started with "${this.scheduleTime}".`)
+    console.log(`Job expiration scheduler started with "${SCHEDULE_TIME}".`)
   }
 }

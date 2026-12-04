@@ -8,7 +8,6 @@ const {
   executionRepositoryInstance,
   executionServiceInstance,
   crawlJobsTaskInstance,
-  jobExpirationServiceInstance,
   expireJobsTaskInstance,
 
   jobRepositoryConstructorMock,
@@ -18,7 +17,6 @@ const {
   executionRepositoryConstructorMock,
   executionServiceConstructorMock,
   crawlJobsTaskConstructorMock,
-  jobExpirationServiceConstructorMock,
   expireJobsTaskConstructorMock,
   schedulerConstructorMock,
   jobExpirationSchedulerConstructorMock,
@@ -34,7 +32,6 @@ const {
   const jobInJaCreatorMockInstance = {}
   const jobVisionCreatorMockInstance = {}
   const executionRepositoryMockInstance = {}
-  const jobExpirationServiceMockInstance = {}
   const expireJobsTaskMockInstance = {}
   const recoverMock = vi.fn<() => Promise<number>>()
   const startMock = vi.fn<() => void>()
@@ -52,7 +49,6 @@ const {
     executionRepositoryInstance: executionRepositoryMockInstance,
     executionServiceInstance: executionServiceMockInstance,
     crawlJobsTaskInstance: crawlJobsTaskMockInstance,
-    jobExpirationServiceInstance: jobExpirationServiceMockInstance,
     expireJobsTaskInstance: expireJobsTaskMockInstance,
 
     jobRepositoryConstructorMock: vi.fn<() => void>(),
@@ -62,8 +58,7 @@ const {
     executionRepositoryConstructorMock: vi.fn<() => void>(),
     executionServiceConstructorMock: vi.fn<(repository: unknown) => void>(),
     crawlJobsTaskConstructorMock: vi.fn<(jobService: unknown, providers: unknown[]) => void>(),
-    jobExpirationServiceConstructorMock: vi.fn<(repository: unknown) => void>(),
-    expireJobsTaskConstructorMock: vi.fn<(service: unknown, options: unknown) => void>(),
+    expireJobsTaskConstructorMock: vi.fn<(repository: unknown, ttlDays: unknown) => void>(),
     schedulerConstructorMock: vi.fn<(task: unknown, executionService: unknown) => void>(),
     jobExpirationSchedulerConstructorMock: vi.fn<(task: unknown) => void>(),
 
@@ -127,14 +122,6 @@ vi.mock('./services', () => ({
       return executionServiceInstance
     }
   },
-
-  JobExpirationService: class {
-    constructor(repository: unknown) {
-      jobExpirationServiceConstructorMock(repository)
-
-      return jobExpirationServiceInstance
-    }
-  },
 }))
 
 vi.mock('./tasks', () => ({
@@ -147,8 +134,8 @@ vi.mock('./tasks', () => ({
   },
 
   ExpireJobsTask: class {
-    constructor(service: unknown, options: unknown) {
-      expireJobsTaskConstructorMock(service, options)
+    constructor(repository: unknown, ttlDays: unknown) {
+      expireJobsTaskConstructorMock(repository, ttlDays)
 
       return expireJobsTaskInstance
     }
@@ -212,10 +199,9 @@ describe('crawler bootstrap', () => {
       jobInJaCreatorInstance,
       jobVisionCreatorInstance,
     ])
-    expect(jobExpirationServiceConstructorMock).toHaveBeenCalledWith(jobRepositoryInstance)
     expect(expireJobsTaskConstructorMock).toHaveBeenCalledWith(
-      jobExpirationServiceInstance,
-      expect.any(Object),
+      jobRepositoryInstance,
+      expect.any(Number),
     )
     expect(schedulerConstructorMock).toHaveBeenCalledWith(
       crawlJobsTaskInstance,

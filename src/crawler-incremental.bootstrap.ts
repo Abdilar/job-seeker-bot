@@ -1,7 +1,7 @@
 import { JobInJaCreator, JobVisionCreator } from './crawlers'
 import { CrawlerExecutionRepository, JobRepository } from './repositories'
 import { CrawlerScheduler, JobExpirationScheduler } from './scheduler'
-import { CrawlerExecutionService, JobExpirationService, JobService } from './services'
+import { CrawlerExecutionService, JobService } from './services'
 import { CrawlJobsTask, ExpireJobsTask } from './tasks'
 
 async function bootstrap(): Promise<void> {
@@ -14,10 +14,7 @@ async function bootstrap(): Promise<void> {
   const executionService = new CrawlerExecutionService(executionRepository)
   const crawlJobsTask = new CrawlJobsTask(jobService, providers)
 
-  const jobExpirationService = new JobExpirationService(repository)
-  const expireJobsTask = new ExpireJobsTask(jobExpirationService, {
-    ttlDays: Number(process.env.JOB_TTL_DAYS ?? 30),
-  })
+  const expireJobsTask = new ExpireJobsTask(repository, Number(process.env.JOB_TTL_DAYS ?? 30))
 
   const scheduler = new CrawlerScheduler(crawlJobsTask, executionService)
   const jobExpirationScheduler = new JobExpirationScheduler(expireJobsTask)

@@ -10,6 +10,7 @@ type Handler = (context: TelegramContextType) => Promise<void> | void
 describe('JobHandler', () => {
   const getJobMock = vi.fn<IJobService['getJob']>()
   const renderMock = vi.fn<IJobRenderer['render']>()
+  const verifyMock = vi.fn<IJobVerificationService['verify']>()
 
   const jobService = {
     getJob: getJobMock,
@@ -18,6 +19,10 @@ describe('JobHandler', () => {
   const jobRenderer = {
     render: renderMock,
   } as IJobRenderer
+
+  const verificationService = {
+    verify: verifyMock,
+  } as unknown as IJobVerificationService
 
   const commandMock = vi.fn<(command: string, handler: Handler) => void>()
 
@@ -52,13 +57,14 @@ describe('JobHandler', () => {
     }) as TelegramContextType
 
   const registerHandler = (): void => {
-    const handler = new JobHandler(jobService, jobRenderer)
+    const handler = new JobHandler(jobService, jobRenderer, verificationService)
 
     handler.register(bot as never)
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
+    verifyMock.mockImplementation(async (value) => value)
   })
 
   it('registers jobs command and callback queries', () => {
@@ -119,14 +125,9 @@ describe('JobHandler', () => {
 
   it('verifies the job before showing its details', async () => {
     getJobMock.mockResolvedValue(job)
-    const verifyMock = vi
-      .fn<IJobVerificationService['verify']>()
-      .mockResolvedValue({ ...job, status: EJobStatus.EXPIRED })
+    verifyMock.mockResolvedValue({ ...job, status: EJobStatus.EXPIRED })
 
-    const handler = new JobHandler(jobService, jobRenderer, {
-      verify: verifyMock,
-    } as unknown as IJobVerificationService)
-    handler.register(bot as never)
+    registerHandler()
 
     const detailsHandler = callbackQueryMock.mock.calls[0][1]
     const editMessageTextMock = vi.fn()

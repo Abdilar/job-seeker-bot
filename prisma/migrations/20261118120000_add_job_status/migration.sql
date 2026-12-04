@@ -6,4 +6,3 @@ ALTER TABLE "Job"
   ADD COLUMN "lastVerifiedAt" TIMESTAMP(3);
 
 CREATE INDEX "Job_status_postedAt_idx" ON "Job"("status", "postedAt");
-CREATE INDEX "Job_provider_status_postedAt_idx" ON "Job"("provider", "status", "postedAt");
