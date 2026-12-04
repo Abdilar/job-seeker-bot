@@ -60,11 +60,13 @@ const isRedirectedAway = (originalUrl: string, finalUrl: string): boolean => {
   const originalPath = normalizePathname(original.pathname)
   const finalPath = normalizePathname(final.pathname)
 
+  // Same path or a slug below it is the same job; any other path means the job is gone.
   return finalPath !== originalPath && !finalPath.startsWith(`${originalPath}/`)
 }
 
 export class JobLinkChecker implements IJobLinkChecker {
   supports(provider: EProvider): boolean {
+    // Only these providers return 404/redirects for missing jobs; IranTalent returns 200.
     return provider === EProvider.JOB_IN_JA || provider === EProvider.JOB_VISION
   }
 
