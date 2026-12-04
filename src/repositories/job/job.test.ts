@@ -128,9 +128,8 @@ describe('JobRepository status support', () => {
     expect(jobs[0].status).toBe(EJobStatus.ACTIVE)
   })
 
-  it('honors an explicit status filter', async () => {
+  it('applies contract type and provider filters to the public list', async () => {
     await repository.findPaginated(1, 15, {
-      status: EJobStatus.EXPIRED,
       provider: EProvider.JOB_IN_JA,
       contractType: EContractType.FULL_TIME,
     })
@@ -140,7 +139,7 @@ describe('JobRepository status support', () => {
         where: {
           contractType: EContractType.FULL_TIME,
           provider: PrismaProvider.JOB_IN_JA,
-          status: PrismaJobStatus.EXPIRED,
+          status: PrismaJobStatus.ACTIVE,
         },
       }),
     )

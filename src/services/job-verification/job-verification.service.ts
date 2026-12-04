@@ -22,7 +22,7 @@ export class JobVerificationService implements IJobVerificationService {
       return job
     }
 
-    const check = await this.checker.check(job)
+    const check = await this.checker.check(job.url)
 
     if (!check.status) {
       await this.repository.touchVerification(job.id, check.checkedAt)

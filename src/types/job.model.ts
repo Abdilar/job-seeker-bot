@@ -29,5 +29,4 @@ export interface IJob extends ICrawledJob {
 export interface IJobFilter {
   contractType?: EContractType
   provider?: EProvider
-  status?: EJobStatus
 }

@@ -1,4 +1,4 @@
-import { EJobStatus, EProvider, type IJob } from '../../types'
+import { EJobStatus, EProvider } from '../../types'
 import type { IJobLinkCheck, IJobLinkChecker } from './job-link.model'
 
 const CHECK_TIMEOUT_MS = 10_000
@@ -58,30 +58,27 @@ export class JobLinkChecker implements IJobLinkChecker {
     return provider === EProvider.JOB_IN_JA || provider === EProvider.JOB_VISION
   }
 
-  async check(job: Pick<IJob, 'url' | 'provider'>): Promise<IJobLinkCheck> {
+  async check(url: string): Promise<IJobLinkCheck> {
     const checkedAt = new Date()
 
     try {
-      const page = await fetchPage(job.url)
+      const page = await fetchPage(url)
 
       if (page.status === 404 || page.status === 410) {
-        return { status: EJobStatus.REMOVED, reason: `http-${page.status}`, checkedAt }
+        return { status: EJobStatus.REMOVED, checkedAt }
       }
 
-      if (page.status === 403 || page.status === 429 || page.status >= 500 || page.status !== 200) {
-        return { reason: `http-${page.status}`, checkedAt }
+      if (page.status !== 200) {
+        return { checkedAt }
       }
 
-      if (isRedirectedAway(job.url, page.finalUrl)) {
-        return { status: EJobStatus.REMOVED, reason: 'redirect', checkedAt }
+      if (isRedirectedAway(url, page.finalUrl)) {
+        return { status: EJobStatus.REMOVED, checkedAt }
       }
 
-      return { reason: 'no-status-signal', checkedAt }
-    } catch (error) {
-      return {
-        reason: error instanceof Error && error.name === 'AbortError' ? 'timeout' : 'network-error',
-        checkedAt,
-      }
+      return { checkedAt }
+    } catch {
+      return { checkedAt }
     }
   }
 }

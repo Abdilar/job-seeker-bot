@@ -3,7 +3,6 @@ import { EJobStatus, EProvider } from '../../types'
 import { JobLinkChecker } from './job-link.checker'
 
 const url = 'https://jobinja.ir/companies/example/jobs/abc/example'
-const target = { url, provider: EProvider.JOB_IN_JA }
 
 const response = (status = 200, finalUrl = url) => ({
   status,
@@ -32,21 +31,20 @@ describe('JobLinkChecker', () => {
   it('returns no status for a healthy response', async () => {
     fetchMock.mockResolvedValue(response())
 
-    const result = await checker.check(target)
+    const result = await checker.check(url)
 
     expect(result.status).toBeUndefined()
-    expect(result.reason).toBe('no-status-signal')
   })
 
   it('returns removed for 404, 410, and redirects', async () => {
     fetchMock.mockResolvedValueOnce(response(404))
-    const notFound = await checker.check(target)
+    const notFound = await checker.check(url)
 
     fetchMock.mockResolvedValueOnce(response(410))
-    const gone = await checker.check(target)
+    const gone = await checker.check(url)
 
     fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/'))
-    const redirected = await checker.check(target)
+    const redirected = await checker.check(url)
 
     expect(notFound.status).toBe(EJobStatus.REMOVED)
     expect(gone.status).toBe(EJobStatus.REMOVED)
@@ -55,9 +53,8 @@ describe('JobLinkChecker', () => {
 
   it('returns no status for transient errors', async () => {
     fetchMock.mockResolvedValueOnce(response(403))
-    const forbidden = await checker.check(target)
+    const forbidden = await checker.check(url)
 
     expect(forbidden.status).toBeUndefined()
-    expect(forbidden.reason).toBe('http-403')
   })
 })

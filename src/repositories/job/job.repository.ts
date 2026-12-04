@@ -287,12 +287,10 @@ export class JobRepository implements IJobRepository {
   }
 
   private toWhereInput(filter?: IJobFilter): Prisma.JobWhereInput {
-    const status = filter?.status ?? EJobStatus.ACTIVE
-
     return {
       ...(filter?.contractType && { contractType: filter.contractType }),
       ...(filter?.provider && { provider: filter.provider }),
-      status: jobStatusToPrismaMap[status],
+      status: EPrismaJobStatus.ACTIVE,
     }
   }
 }

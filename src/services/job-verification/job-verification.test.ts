@@ -53,7 +53,6 @@ describe('JobVerificationService', () => {
     const job = createJob()
     checkMock.mockResolvedValue({
       status: EJobStatus.REMOVED,
-      reason: 'redirect',
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
 
@@ -72,7 +71,6 @@ describe('JobVerificationService', () => {
   it('only touches the verification time when the check is inconclusive', async () => {
     const job = createJob()
     checkMock.mockResolvedValue({
-      reason: 'timeout',
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
 
