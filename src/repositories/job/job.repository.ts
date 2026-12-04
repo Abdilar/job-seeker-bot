@@ -291,7 +291,7 @@ export class JobRepository implements IJobRepository {
 
     return {
       ...(filter?.contractType && { contractType: filter.contractType }),
-      ...(filter?.provider && { provider: prismaProviderMap[filter.provider] }),
+      ...(filter?.provider && { provider: filter.provider }),
       status: jobStatusToPrismaMap[status],
     }
   }
