@@ -33,7 +33,6 @@ enum ECrawlerStatus {
 enum EJobStatus {
   ACTIVE
   EXPIRED
-  CLOSED
   REMOVED
 }
 

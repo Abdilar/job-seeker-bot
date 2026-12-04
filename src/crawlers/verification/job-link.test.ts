@@ -45,20 +45,17 @@ describe('JobLinkChecker', () => {
     expect(result).toMatchObject({ status: EJobStatus.ACTIVE, reason: 'jobposting-json-ld' })
   })
 
-  it('returns expired for explicit expiry text', async () => {
-    fetchMock.mockResolvedValue(response('<html><body>این آگهی منقضی شده است</body></html>'))
+  it('ignores status-like page text and relies on structured signals', async () => {
+    fetchMock.mockResolvedValue(
+      response(
+        '<html><body>این آگهی منقضی شده است. تکمیل ظرفیت. Job not found? Contact support.</body></html>',
+      ),
+    )
 
     const result = await checker.check(target)
 
-    expect(result.status).toBe(EJobStatus.EXPIRED)
-  })
-
-  it('returns closed for a filled position', async () => {
-    fetchMock.mockResolvedValue(response('<html><body>تکمیل ظرفیت</body></html>'))
-
-    const result = await checker.check(target)
-
-    expect(result.status).toBe(EJobStatus.CLOSED)
+    expect(result.status).toBeUndefined()
+    expect(result.reason).toBe('no-status-signal')
   })
 
   it('returns removed for 404 and redirects', async () => {

@@ -40,14 +40,12 @@ const contractTypeMap: Record<string, EContractType> = {
 const jobStatusToPrismaMap: Record<EJobStatus, EPrismaJobStatus> = {
   [EJobStatus.ACTIVE]: EPrismaJobStatus.ACTIVE,
   [EJobStatus.EXPIRED]: EPrismaJobStatus.EXPIRED,
-  [EJobStatus.CLOSED]: EPrismaJobStatus.CLOSED,
   [EJobStatus.REMOVED]: EPrismaJobStatus.REMOVED,
 }
 
 const prismaJobStatusToDomainMap: Record<EPrismaJobStatus, EJobStatus> = {
   [EPrismaJobStatus.ACTIVE]: EJobStatus.ACTIVE,
   [EPrismaJobStatus.EXPIRED]: EJobStatus.EXPIRED,
-  [EPrismaJobStatus.CLOSED]: EJobStatus.CLOSED,
   [EPrismaJobStatus.REMOVED]: EJobStatus.REMOVED,
 }
 

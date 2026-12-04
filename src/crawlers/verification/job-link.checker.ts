@@ -5,26 +5,6 @@ const CHECK_TIMEOUT_MS = 10_000
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
-const EXPIRED_PATTERNS = [
-  /این\s+(آگهی|فرصت شغلی)[^.]{0,40}منقضی/,
-  /آگهی[^.]{0,20}منقضی\s+شده/,
-  /this\s+job[^.]{0,20}(expired|no\s+longer\s+available)/i,
-]
-
-const CLOSED_PATTERNS = [
-  /این\s+(آگهی|فرصت\s+شغلی)[^.]{0,30}بسته\s+شده/,
-  /آگهی[^.]{0,20}بسته\s+شده/,
-  /تکمیل\s+ظرفیت/,
-  /no\s+longer\s+accepting/i,
-]
-
-const REMOVED_PATTERNS = [
-  /این\s+آگهی[^.]{0,30}(حذف|یافت\s+نشد)/,
-  /آگهی[^.]{0,20}(حذف\s+شده|یافت\s+نشد)/,
-  /فرصت\s+شغلی[^.]{0,20}(حذف\s+شده|یافت\s+نشد)/,
-  /not\s+found/i,
-]
-
 interface IFetchedPage {
   status: number
   finalUrl: string
@@ -64,15 +44,6 @@ const fetchPage = async (url: string): Promise<IFetchedPage> => {
   }
 }
 
-const htmlToText = (html: string): string =>
-  html
-    .replaceAll(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replaceAll(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replaceAll(/<[^>]+>/g, ' ')
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll(/\s+/g, ' ')
-    .trim()
-
 const parseJobPosting = (html: string): Record<string, unknown> | undefined => {
   const blocks = html.matchAll(
     /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
@@ -99,9 +70,6 @@ const parseJobPosting = (html: string): Record<string, unknown> | undefined => {
 
   return undefined
 }
-
-const matchesAny = (text: string, patterns: RegExp[]): boolean =>
-  patterns.some((pattern) => pattern.test(text))
 
 const isRedirectedAway = (originalUrl: string, finalUrl: string): boolean => {
   const original = new URL(originalUrl)
@@ -135,20 +103,6 @@ export class JobLinkChecker implements IJobLinkChecker {
 
       if (isRedirectedAway(job.url, page.finalUrl)) {
         return { status: EJobStatus.REMOVED, reason: 'redirect', checkedAt }
-      }
-
-      const text = htmlToText(page.body)
-
-      if (matchesAny(text, EXPIRED_PATTERNS)) {
-        return { status: EJobStatus.EXPIRED, reason: 'source-expired', checkedAt }
-      }
-
-      if (matchesAny(text, CLOSED_PATTERNS)) {
-        return { status: EJobStatus.CLOSED, reason: 'position-closed', checkedAt }
-      }
-
-      if (matchesAny(text, REMOVED_PATTERNS)) {
-        return { status: EJobStatus.REMOVED, reason: 'source-removed', checkedAt }
       }
 
       const posting = parseJobPosting(page.body)

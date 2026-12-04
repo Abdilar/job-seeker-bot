@@ -53,7 +53,7 @@ describe('JobVerificationService', () => {
     const job = createJob()
     checkMock.mockResolvedValue({
       status: EJobStatus.EXPIRED,
-      reason: 'source-expired',
+      reason: 'valid-through',
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
 
