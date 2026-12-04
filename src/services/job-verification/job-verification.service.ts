@@ -1,16 +1,14 @@
+import { MINUTE_IN_MS } from '../../constants'
 import type { IJobLinkChecker } from '../../crawlers/verification'
 import type { IJobRepository } from '../../repositories/job'
 import { EJobStatus, type IJob } from '../../types'
 import type { IJobVerificationService } from './job-verification.model'
 
-const MINUTE_IN_MS = 60 * 1000
-const DEFAULT_CACHE_MINUTES = 360
-
 export class JobVerificationService implements IJobVerificationService {
   constructor(
     private readonly repository: IJobRepository,
     private readonly checker: IJobLinkChecker,
-    private readonly cacheMinutes = DEFAULT_CACHE_MINUTES,
+    private readonly cacheMinutes = 360,
   ) {}
 
   async verify(job: IJob): Promise<IJob> {
