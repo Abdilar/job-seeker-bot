@@ -14,7 +14,7 @@ async function bootstrap(): Promise<void> {
   const executionService = new CrawlerExecutionService(executionRepository)
   const crawlJobsTask = new CrawlJobsTask(jobService, providers)
 
-  const expireJobsTask = new ExpireJobsTask(repository, Number(process.env.JOB_TTL_DAYS ?? 30))
+  const expireJobsTask = new ExpireJobsTask(repository, Number(process.env.JOB_TTL_DAYS) || 30)
 
   const scheduler = new CrawlerScheduler(crawlJobsTask, executionService)
   const jobExpirationScheduler = new JobExpirationScheduler(expireJobsTask)

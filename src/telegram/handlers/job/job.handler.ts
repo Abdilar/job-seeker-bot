@@ -32,7 +32,7 @@ export class JobHandler implements IJobHandler {
       return
     }
 
-    let job = await this.jobService.getJob(jobId)
+    const job = await this.jobService.getJob(jobId)
 
     if (!job) {
       await context.answerCallbackQuery({
@@ -43,10 +43,15 @@ export class JobHandler implements IJobHandler {
 
     await context.answerCallbackQuery()
 
-    job = await this.verificationService.verify(job)
+    const verifiedJob = await this.verificationService.verify(job).catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('Job verification failed:', error)
 
-    const message = this.jobFormatter.formatDetail(job)
-    const keyboard = this.detailsKeyboard.create(job.url, page)
+      return job
+    })
+
+    const message = this.jobFormatter.formatDetail(verifiedJob)
+    const keyboard = this.detailsKeyboard.create(verifiedJob.url, page)
 
     await context.editMessageText(message, {
       parse_mode: 'HTML',

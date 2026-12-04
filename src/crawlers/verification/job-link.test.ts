@@ -51,6 +51,40 @@ describe('JobLinkChecker', () => {
     expect(redirected.status).toBe(EJobStatus.REMOVED)
   })
 
+  it('returns removed when redirected to a listing page', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/companies/example/jobs'))
+
+    const result = await checker.check(url)
+
+    expect(result.status).toBe(EJobStatus.REMOVED)
+  })
+
+  it('keeps a job when the redirect only appends a slug', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, `${url}/slug`))
+
+    const result = await checker.check(url)
+
+    expect(result.status).toBeUndefined()
+  })
+
+  it('returns removed when redirected to a different job with a shared prefix', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, `${url}4`))
+
+    const result = await checker.check(url)
+
+    expect(result.status).toBe(EJobStatus.REMOVED)
+  })
+
+  it('ignores a www host change', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response(200, 'https://www.jobinja.ir/companies/example/jobs/abc/example'),
+    )
+
+    const result = await checker.check(url)
+
+    expect(result.status).toBeUndefined()
+  })
+
   it('returns no status for transient errors', async () => {
     fetchMock.mockResolvedValueOnce(response(403))
     const forbidden = await checker.check(url)

@@ -33,24 +33,34 @@ const fetchPage = async (url: string): Promise<IFetchedPage> => {
       },
     })
 
-    return {
+    const result = {
       status: response.status,
       finalUrl: response.url,
     }
+
+    await response.body?.cancel()
+
+    return result
   } finally {
     clearTimeout(timeout)
   }
 }
 
+const normalizeHostname = (hostname: string): string => hostname.replace(/^www\./, '')
+const normalizePathname = (pathname: string): string => pathname.replace(/\/$/, '')
+
 const isRedirectedAway = (originalUrl: string, finalUrl: string): boolean => {
   const original = new URL(originalUrl)
   const final = new URL(finalUrl)
 
-  if (original.hostname !== final.hostname) {
+  if (normalizeHostname(original.hostname) !== normalizeHostname(final.hostname)) {
     return true
   }
 
-  return final.pathname === '/' || final.pathname === '/jobs' || final.pathname === '/jobs/'
+  const originalPath = normalizePathname(original.pathname)
+  const finalPath = normalizePathname(final.pathname)
+
+  return finalPath !== originalPath && !finalPath.startsWith(`${originalPath}/`)
 }
 
 export class JobLinkChecker implements IJobLinkChecker {

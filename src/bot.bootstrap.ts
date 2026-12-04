@@ -11,7 +11,7 @@ const jobService = new JobService(repository)
 const verificationService = new JobVerificationService(
   repository,
   new JobLinkChecker(),
-  Number(process.env.JOB_VERIFY_CACHE_MINUTES ?? 360),
+  Number(process.env.JOB_VERIFY_CACHE_MINUTES) || 360,
 )
 
 const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN

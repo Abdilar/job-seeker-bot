@@ -5,6 +5,7 @@ import {
   type Company,
   type Job,
   type Location,
+  type Prisma,
 } from '@prisma/client'
 import { EContractType, EJobStatus, EProvider } from '../../types'
 import { JobRepository } from './job.repository'
@@ -76,10 +77,7 @@ describe('JobRepository status support', () => {
 
     expect(expired).toBe(4)
     const updateArgs = jobMock.updateMany.mock.calls[0]?.[0] as {
-      where: {
-        status: PrismaJobStatus
-        postedAt: { lt: Date }
-      }
+      where: Prisma.JobWhereInput
       data: {
         status: PrismaJobStatus
       }
@@ -87,7 +85,7 @@ describe('JobRepository status support', () => {
 
     expect(updateArgs.where).toEqual({
       status: PrismaJobStatus.ACTIVE,
-      postedAt: { lt: cutoff },
+      OR: [{ postedAt: { lt: cutoff } }, { postedAt: null, createdAt: { lt: cutoff } }],
     })
     expect(updateArgs.data.status).toBe(PrismaJobStatus.EXPIRED)
   })

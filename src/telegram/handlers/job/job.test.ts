@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IJobService, IJobVerificationService } from '../../../services'
 import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import type { IJobRenderer } from '../../renders'
@@ -65,6 +65,10 @@ describe('JobHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     verifyMock.mockImplementation(async (value) => value)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('registers jobs command and callback queries', () => {
@@ -143,6 +147,31 @@ describe('JobHandler', () => {
     expect(verifyMock).toHaveBeenCalledWith(job)
     expect(editMessageTextMock).toHaveBeenCalledWith(
       expect.stringContaining('این آگهی منقضی شده است'),
+      expect.anything(),
+    )
+  })
+
+  it('shows the job details when verification fails', async () => {
+    getJobMock.mockResolvedValue(job)
+    verifyMock.mockRejectedValue(new Error('verification failed'))
+    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    registerHandler()
+
+    const detailsHandler = callbackQueryMock.mock.calls[0][1]
+    const editMessageTextMock = vi.fn()
+
+    await detailsHandler(
+      createContext({
+        match: ['jobs:job-1:3', 'job-1', '3'],
+        answerCallbackQuery: vi.fn(),
+        editMessageText: editMessageTextMock,
+      }),
+    )
+
+    expect(consoleErrorMock).toHaveBeenCalled()
+    expect(editMessageTextMock).toHaveBeenCalledWith(
+      expect.stringContaining('Senior Frontend Engineer'),
       expect.anything(),
     )
   })

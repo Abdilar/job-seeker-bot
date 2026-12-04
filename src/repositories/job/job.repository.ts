@@ -245,7 +245,7 @@ export class JobRepository implements IJobRepository {
     const result = await prisma.job.updateMany({
       where: {
         status: EPrismaJobStatus.ACTIVE,
-        postedAt: { lt: cutoff },
+        OR: [{ postedAt: { lt: cutoff } }, { postedAt: null, createdAt: { lt: cutoff } }],
       },
       data: {
         status: EPrismaJobStatus.EXPIRED,
