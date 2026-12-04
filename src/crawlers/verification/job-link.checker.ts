@@ -8,7 +8,6 @@ const USER_AGENT =
 interface IFetchedPage {
   status: number
   finalUrl: string
-  body: string
 }
 
 const normalizeUrl = (url: string): string => {
@@ -37,38 +36,10 @@ const fetchPage = async (url: string): Promise<IFetchedPage> => {
     return {
       status: response.status,
       finalUrl: response.url,
-      body: await response.text(),
     }
   } finally {
     clearTimeout(timeout)
   }
-}
-
-const parseJobPosting = (html: string): Record<string, unknown> | undefined => {
-  const blocks = html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )
-
-  for (const block of blocks) {
-    try {
-      const parsed = JSON.parse(block[1]) as unknown
-      const items = Array.isArray(parsed) ? parsed : [parsed]
-
-      for (const item of items) {
-        if (
-          item &&
-          typeof item === 'object' &&
-          (item as Record<string, unknown>)['@type'] === 'JobPosting'
-        ) {
-          return item as Record<string, unknown>
-        }
-      }
-    } catch {
-      // NOTE: A malformed JSON-LD block is not a status signal by itself.
-    }
-  }
-
-  return undefined
 }
 
 const isRedirectedAway = (originalUrl: string, finalUrl: string): boolean => {
@@ -103,24 +74,6 @@ export class JobLinkChecker implements IJobLinkChecker {
 
       if (isRedirectedAway(job.url, page.finalUrl)) {
         return { status: EJobStatus.REMOVED, reason: 'redirect', checkedAt }
-      }
-
-      const posting = parseJobPosting(page.body)
-
-      if (posting) {
-        const validThrough = posting.validThrough
-
-        if (typeof validThrough === 'string') {
-          const deadline = new Date(validThrough)
-
-          if (!Number.isNaN(deadline.getTime())) {
-            return deadline.getTime() < checkedAt.getTime()
-              ? { status: EJobStatus.EXPIRED, reason: 'valid-through', checkedAt }
-              : { status: EJobStatus.ACTIVE, reason: 'valid-through', checkedAt }
-          }
-        }
-
-        return { status: EJobStatus.ACTIVE, reason: 'jobposting-json-ld', checkedAt }
       }
 
       return { reason: 'no-status-signal', checkedAt }

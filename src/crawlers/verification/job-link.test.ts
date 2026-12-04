@@ -5,18 +5,10 @@ import { JobLinkChecker } from './job-link.checker'
 const url = 'https://jobinja.ir/companies/example/jobs/abc/example'
 const target = { url, provider: EProvider.JOB_IN_JA }
 
-const response = (body: string, status = 200, finalUrl = url) => ({
+const response = (status = 200, finalUrl = url) => ({
   status,
   url: finalUrl,
-  text: async () => body,
 })
-
-const jobPosting = (extra: Record<string, unknown> = {}) =>
-  `<script type="application/ld+json">${JSON.stringify({
-    '@type': 'JobPosting',
-    title: 'Example',
-    ...extra,
-  })}</script>`
 
 describe('JobLinkChecker', () => {
   const checker = new JobLinkChecker()
@@ -37,20 +29,8 @@ describe('JobLinkChecker', () => {
     expect(checker.supports(EProvider.LINKED_IN)).toBe(false)
   })
 
-  it('returns active for a JobPosting page', async () => {
-    fetchMock.mockResolvedValue(response(`<html><body>${jobPosting()}</body></html>`))
-
-    const result = await checker.check(target)
-
-    expect(result).toMatchObject({ status: EJobStatus.ACTIVE, reason: 'jobposting-json-ld' })
-  })
-
-  it('ignores status-like page text and relies on structured signals', async () => {
-    fetchMock.mockResolvedValue(
-      response(
-        '<html><body>این آگهی منقضی شده است. تکمیل ظرفیت. Job not found? Contact support.</body></html>',
-      ),
-    )
+  it('returns no status for a healthy response', async () => {
+    fetchMock.mockResolvedValue(response())
 
     const result = await checker.check(target)
 
@@ -58,38 +38,26 @@ describe('JobLinkChecker', () => {
     expect(result.reason).toBe('no-status-signal')
   })
 
-  it('returns removed for 404 and redirects', async () => {
-    fetchMock.mockResolvedValueOnce(response('', 404))
+  it('returns removed for 404, 410, and redirects', async () => {
+    fetchMock.mockResolvedValueOnce(response(404))
     const notFound = await checker.check(target)
 
-    fetchMock.mockResolvedValueOnce(response('', 200, 'https://jobinja.ir/'))
+    fetchMock.mockResolvedValueOnce(response(410))
+    const gone = await checker.check(target)
+
+    fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/'))
     const redirected = await checker.check(target)
 
     expect(notFound.status).toBe(EJobStatus.REMOVED)
+    expect(gone.status).toBe(EJobStatus.REMOVED)
     expect(redirected.status).toBe(EJobStatus.REMOVED)
   })
 
-  it('returns no status for transient errors and pages without signals', async () => {
-    fetchMock.mockResolvedValueOnce(response('', 403))
+  it('returns no status for transient errors', async () => {
+    fetchMock.mockResolvedValueOnce(response(403))
     const forbidden = await checker.check(target)
-
-    fetchMock.mockResolvedValueOnce(response('<html><body>صفحه</body></html>'))
-    const noSignal = await checker.check(target)
 
     expect(forbidden.status).toBeUndefined()
     expect(forbidden.reason).toBe('http-403')
-    expect(noSignal.status).toBeUndefined()
-    expect(noSignal.reason).toBe('no-status-signal')
-  })
-
-  it('uses validThrough for JobVision', async () => {
-    fetchMock.mockResolvedValueOnce(response(jobPosting({ validThrough: '2000-01-01T00:00:00Z' })))
-    const expired = await checker.check({ url, provider: EProvider.JOB_VISION })
-
-    fetchMock.mockResolvedValueOnce(response(jobPosting({ validThrough: '2999-01-01T00:00:00Z' })))
-    const active = await checker.check({ url, provider: EProvider.JOB_VISION })
-
-    expect(expired.status).toBe(EJobStatus.EXPIRED)
-    expect(active.status).toBe(EJobStatus.ACTIVE)
   })
 })

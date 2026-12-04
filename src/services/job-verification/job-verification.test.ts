@@ -52,19 +52,19 @@ describe('JobVerificationService', () => {
   it('updates the status after a definitive check', async () => {
     const job = createJob()
     checkMock.mockResolvedValue({
-      status: EJobStatus.EXPIRED,
-      reason: 'valid-through',
+      status: EJobStatus.REMOVED,
+      reason: 'redirect',
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
 
     const result = await service.verify(job)
 
     expect(updateVerificationMock).toHaveBeenCalledWith(job.id, {
-      status: EJobStatus.EXPIRED,
+      status: EJobStatus.REMOVED,
       checkedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
     expect(result).toMatchObject({
-      status: EJobStatus.EXPIRED,
+      status: EJobStatus.REMOVED,
       lastVerifiedAt: new Date('2026-11-23T10:00:00.000Z'),
     })
   })
