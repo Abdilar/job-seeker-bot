@@ -21,7 +21,7 @@ import {
   DETAIL_ELEMENT_SELECTOR,
   IRAN_TALENT_URL,
   JOB_ELEMENT_SELECTOR,
-  SUMMERY_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './iran-talent.constant'
 
 // --------------------------------------------------
@@ -32,12 +32,12 @@ const {
   iranTalentParserConstructorMock,
   jobParserConstructorMock,
   iranTalentProductConstructorMock,
-  initializeSummeryMock,
+  initializeSummaryMock,
 } = vi.hoisted(() => ({
   iranTalentParserConstructorMock: vi.fn(),
   jobParserConstructorMock: vi.fn(),
   iranTalentProductConstructorMock: vi.fn(),
-  initializeSummeryMock: vi.fn<() => Promise<void>>(),
+  initializeSummaryMock: vi.fn<() => Promise<void>>(),
 }))
 
 // --------------------------------------------------
@@ -64,7 +64,7 @@ vi.mock('./iran-talent.product', () => ({
       iranTalentProductConstructorMock(...args)
     }
 
-    initializeSummery = initializeSummeryMock
+    initializeSummary = initializeSummaryMock
   },
 }))
 
@@ -99,7 +99,7 @@ describe('IranTalentCreator', () => {
   beforeEach(() => {
     vi.resetAllMocks()
 
-    initializeSummeryMock.mockResolvedValue(undefined)
+    initializeSummaryMock.mockResolvedValue(undefined)
 
     creator = new TestableIranTalentCreator(service)
   })
@@ -212,7 +212,7 @@ describe('IranTalentCreator', () => {
     it('should initialize the provider in summary mode', async () => {
       await creator.create(page)
 
-      expect(initializeSummeryMock).toHaveBeenCalledTimes(1)
+      expect(initializeSummaryMock).toHaveBeenCalledTimes(1)
     })
 
     it('should initialize the provider in FULL summary mode', async () => {
@@ -220,13 +220,13 @@ describe('IranTalentCreator', () => {
 
       await creator.create(page)
 
-      expect(initializeSummeryMock).toHaveBeenCalledTimes(1)
+      expect(initializeSummaryMock).toHaveBeenCalledTimes(1)
     })
 
     it('should wait for initialization before returning the provider', async () => {
       let completeInitialization: () => void = () => {}
 
-      initializeSummeryMock.mockImplementationOnce(
+      initializeSummaryMock.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             completeInitialization = resolve
@@ -251,7 +251,7 @@ describe('IranTalentCreator', () => {
     it('should propagate initialization errors', async () => {
       const error = new Error('Initialization failed')
 
-      initializeSummeryMock.mockRejectedValueOnce(error)
+      initializeSummaryMock.mockRejectedValueOnce(error)
 
       await expect(creator.create(page)).rejects.toBe(error)
     })
@@ -275,7 +275,7 @@ describe('IranTalentCreator', () => {
     it('should not initialize summary in detail mode', async () => {
       await creator.create(page)
 
-      expect(initializeSummeryMock).not.toHaveBeenCalled()
+      expect(initializeSummaryMock).not.toHaveBeenCalled()
     })
 
     it('should still create the parser in detail mode', async () => {
@@ -298,7 +298,7 @@ describe('IranTalentCreator', () => {
         ECrawlMode.FULL,
       )
 
-      expect(initializeSummeryMock).not.toHaveBeenCalled()
+      expect(initializeSummaryMock).not.toHaveBeenCalled()
     })
   })
 })
@@ -575,7 +575,7 @@ describe('IranTalentProduct', () => {
     )
 
     getElementMock.mockImplementation((_page, selector) => {
-      if (selector === SUMMERY_ELEMENT_SELECTOR) {
+      if (selector === SUMMARY_ELEMENT_SELECTOR) {
         const summary = queue.shift()
 
         if (!summary) {
@@ -651,14 +651,14 @@ describe('IranTalentProduct', () => {
   })
 
   // ------------------------------------------------
-  // initializeSummery
+  // initializeSummary
   // ------------------------------------------------
 
-  describe('initializeSummery', () => {
+  describe('initializeSummary', () => {
     it('should navigate to the IranTalent search page', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(page.goto).toHaveBeenCalledExactlyOnceWith(IRAN_TALENT_URL, { waitUntil: WAIT_UNTIL })
     })
@@ -666,7 +666,7 @@ describe('IranTalentProduct', () => {
     it('should wait for job elements', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(waitForElementsMock).toHaveBeenCalledExactlyOnceWith(page, JOB_ELEMENT_SELECTOR)
     })
@@ -674,15 +674,15 @@ describe('IranTalentProduct', () => {
     it('should locate the main summary element', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
-      expect(getElementMock).toHaveBeenCalledWith(page, SUMMERY_ELEMENT_SELECTOR)
+      expect(getElementMock).toHaveBeenCalledWith(page, SUMMARY_ELEMENT_SELECTOR)
     })
 
     it('should locate pagination buttons', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(getElementMock).toHaveBeenCalledWith(page, PAGINATION_SELECTOR)
     })
@@ -690,7 +690,7 @@ describe('IranTalentProduct', () => {
     it('should use one page when pagination is missing', async () => {
       setupSummaryPages([2], [])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -701,7 +701,7 @@ describe('IranTalentProduct', () => {
     it('should not read pagination labels when buttons are missing', async () => {
       const { pagination } = setupSummaryPages([1], [])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(pagination.allTextContentsMock).not.toHaveBeenCalled()
     })
@@ -709,7 +709,7 @@ describe('IranTalentProduct', () => {
     it('should support English pagination numbers', async () => {
       setupSummaryPages([1, 1, 1], ['1', '2', '3'])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -720,7 +720,7 @@ describe('IranTalentProduct', () => {
     it('should support Persian pagination numbers', async () => {
       setupSummaryPages([1, 1, 1], ['۱', '۲', '۳'])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -731,7 +731,7 @@ describe('IranTalentProduct', () => {
     it('should use the largest pagination number', async () => {
       setupSummaryPages([1, 1, 1], ['3', '1', '2'])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -741,7 +741,7 @@ describe('IranTalentProduct', () => {
     it('should ignore non-numeric pagination labels', async () => {
       setupSummaryPages([1, 1], ['Previous', '۱', '...', '۲', 'Next'])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -751,7 +751,7 @@ describe('IranTalentProduct', () => {
     it('should ignore zero pagination numbers', async () => {
       setupSummaryPages([1, 1], ['0', '1', '2'])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -763,7 +763,7 @@ describe('IranTalentProduct', () => {
 
       setupSummaryPages([1], labels)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -780,7 +780,7 @@ describe('IranTalentProduct', () => {
 
       page.goto.mockRejectedValueOnce(error)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
 
     it('should propagate waitForElements errors', async () => {
@@ -788,7 +788,7 @@ describe('IranTalentProduct', () => {
 
       waitForElementsMock.mockRejectedValueOnce(error)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
 
     it('should propagate summary locator errors', async () => {
@@ -798,7 +798,7 @@ describe('IranTalentProduct', () => {
         throw error
       })
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
 
     it('should propagate pagination count errors', async () => {
@@ -808,7 +808,7 @@ describe('IranTalentProduct', () => {
 
       pagination.countMock.mockRejectedValueOnce(error)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
 
     it('should propagate pagination text errors', async () => {
@@ -818,7 +818,7 @@ describe('IranTalentProduct', () => {
 
       pagination.allTextContentsMock.mockRejectedValueOnce(error)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
   })
 
@@ -830,7 +830,7 @@ describe('IranTalentProduct', () => {
     it('should return jobs from a single page', async () => {
       setupSummaryPages([3])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -842,7 +842,7 @@ describe('IranTalentProduct', () => {
     it('should return jobs from all pages', async () => {
       setupSummaryPages([2, 3, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -865,7 +865,7 @@ describe('IranTalentProduct', () => {
         .mockResolvedValueOnce(jobs[1])
         .mockResolvedValueOnce(jobs[2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual(jobs)
     })
@@ -873,7 +873,7 @@ describe('IranTalentProduct', () => {
     it('should navigate to the correct page URLs', async () => {
       setupSummaryPages([1, 1, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(page.goto).toHaveBeenNthCalledWith(1, IRAN_TALENT_URL, { waitUntil: WAIT_UNTIL })
@@ -890,7 +890,7 @@ describe('IranTalentProduct', () => {
     it('should wait for job elements on every page', async () => {
       setupSummaryPages([1, 1, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(waitForElementsMock).toHaveBeenCalledTimes(3)
@@ -899,7 +899,7 @@ describe('IranTalentProduct', () => {
     it('should delay between pages', async () => {
       setupSummaryPages([1, 1, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(randomDelayMock).toHaveBeenCalledTimes(2)
@@ -910,7 +910,7 @@ describe('IranTalentProduct', () => {
     it('should not delay after the final page', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(randomDelayMock).not.toHaveBeenCalled()
@@ -919,7 +919,7 @@ describe('IranTalentProduct', () => {
     it('should not retrieve the latest stored job', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(service.getLatestJobByProvider).not.toHaveBeenCalled()
@@ -928,7 +928,7 @@ describe('IranTalentProduct', () => {
     it('should not filter jobs by publication date', async () => {
       setupSummaryPages([2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(isRecentMock).not.toHaveBeenCalled()
@@ -942,7 +942,7 @@ describe('IranTalentProduct', () => {
         .mockResolvedValueOnce(undefined)
         .mockResolvedValueOnce(createCrawledJob({ title: 'Third' }))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -959,7 +959,7 @@ describe('IranTalentProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -969,7 +969,7 @@ describe('IranTalentProduct', () => {
     it('should return an empty array when no jobs exist', async () => {
       setupSummaryPages([0])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -985,7 +985,7 @@ describe('IranTalentProduct', () => {
     it('should preserve previously fetched jobs when navigation fails', async () => {
       setupSummaryPages([2, 2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       page.goto.mockRejectedValueOnce(new Error('Next page failed'))
 
@@ -997,7 +997,7 @@ describe('IranTalentProduct', () => {
     it('should preserve previously fetched jobs when delay fails', async () => {
       setupSummaryPages([2, 2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       randomDelayMock.mockRejectedValueOnce(new Error('Delay failed'))
 
@@ -1012,7 +1012,7 @@ describe('IranTalentProduct', () => {
 
       parser.parseSummary.mockRejectedValueOnce(new Error('Parser failed'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -1022,7 +1022,7 @@ describe('IranTalentProduct', () => {
     it('should log page fetching information', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(consoleInfoSpy).toHaveBeenCalledWith('IranTalent Provider: Fetching page "1"')
@@ -1041,7 +1041,7 @@ describe('IranTalentProduct', () => {
     it('should retrieve the latest IranTalent job', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(service.getLatestJobByProvider).toHaveBeenCalledExactlyOnceWith(EProvider.IRAN_TALENT)
@@ -1054,7 +1054,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(true)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toHaveLength(4)
     })
@@ -1068,7 +1068,7 @@ describe('IranTalentProduct', () => {
         }),
       )
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(isRecentMock).toHaveBeenCalledWith(POSTED_AT, OLD_POSTED_AT, TEHRAN_TIMEZONE)
@@ -1083,7 +1083,7 @@ describe('IranTalentProduct', () => {
         }),
       )
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(isRecentMock).toHaveBeenCalledWith(POSTED_AT, undefined, TEHRAN_TIMEZONE)
@@ -1106,7 +1106,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockImplementation((date) => date === POSTED_AT)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([recentJob])
     })
@@ -1116,7 +1116,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
     })
@@ -1132,7 +1132,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([job])
 
@@ -1144,7 +1144,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(true)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toHaveLength(3)
 
@@ -1156,7 +1156,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -1168,7 +1168,7 @@ describe('IranTalentProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(page.goto).toHaveBeenCalledTimes(2)
@@ -1187,7 +1187,7 @@ describe('IranTalentProduct', () => {
         }),
       )
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toHaveLength(2)
     })
@@ -1197,7 +1197,7 @@ describe('IranTalentProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -1207,7 +1207,7 @@ describe('IranTalentProduct', () => {
     it('should currently delay even on the final page', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(randomDelayMock).toHaveBeenCalledTimes(1)
@@ -1216,7 +1216,7 @@ describe('IranTalentProduct', () => {
     it('should return an empty array when the current page is empty', async () => {
       setupSummaryPages([0])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
     })
@@ -1224,7 +1224,7 @@ describe('IranTalentProduct', () => {
     it('should preserve recent jobs when navigation fails', async () => {
       setupSummaryPages([2, 2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       page.goto.mockRejectedValueOnce(new Error('Navigation failed'))
 
@@ -1238,7 +1238,7 @@ describe('IranTalentProduct', () => {
         throw new Error('Date comparison failed')
       })
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobs()).toEqual([])
 
@@ -1250,7 +1250,7 @@ describe('IranTalentProduct', () => {
 
       service.getLatestJobByProvider.mockRejectedValueOnce(error)
 
-      await provider.initializeSummery().catch(() => {})
+      await provider.initializeSummary().catch(() => {})
 
       await expect(provider.getJobs()).rejects.toBe(error)
     })
@@ -1264,7 +1264,7 @@ describe('IranTalentProduct', () => {
     it.each([1, 2, 3, 5])('should return %i jobs', async (count) => {
       setupSummaryPages([10])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobsByCount(count)
 
@@ -1276,7 +1276,7 @@ describe('IranTalentProduct', () => {
     it('should not navigate to another page', async () => {
       setupSummaryPages([5, 5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(3)
 
       expect(page.goto).toHaveBeenCalledTimes(1)
@@ -1285,7 +1285,7 @@ describe('IranTalentProduct', () => {
     it('should not delay between jobs', async () => {
       setupSummaryPages([5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(3)
 
       expect(randomDelayMock).not.toHaveBeenCalled()
@@ -1294,7 +1294,7 @@ describe('IranTalentProduct', () => {
     it('should not count all job elements when count is provided', async () => {
       const { summaries } = setupSummaryPages([5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(3)
 
       expect(summaries[0]?.jobElements.countMock).not.toHaveBeenCalled()
@@ -1303,7 +1303,7 @@ describe('IranTalentProduct', () => {
     it('should pass the correct card locators to the parser', async () => {
       const { summaries } = setupSummaryPages([3])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(3)
 
       summaries[0]?.cards.forEach((card, index) => {
@@ -1319,7 +1319,7 @@ describe('IranTalentProduct', () => {
         .mockResolvedValueOnce(createCrawledJob())
         .mockResolvedValueOnce(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobsByCount(3)).toHaveLength(1)
     })
@@ -1329,7 +1329,7 @@ describe('IranTalentProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobsByCount(3)).toEqual([])
     })
@@ -1337,7 +1337,7 @@ describe('IranTalentProduct', () => {
     it('should reject when count is zero', async () => {
       setupSummaryPages([3])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       await expect(provider.getJobsByCount(0)).rejects.toThrow('No job elements found.')
     })
@@ -1345,13 +1345,13 @@ describe('IranTalentProduct', () => {
     it('should currently return an empty array for a negative count', async () => {
       setupSummaryPages([3])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(await provider.getJobsByCount(-1)).toEqual([])
     })
 
     it('should reject when the provider is not initialized', async () => {
-      await expect(provider.getJobsByCount(3)).rejects.toThrow('mainSummeryElement is required')
+      await expect(provider.getJobsByCount(3)).rejects.toThrow('mainSummaryElement is required')
     })
 
     it('should propagate parser errors', async () => {
@@ -1361,7 +1361,7 @@ describe('IranTalentProduct', () => {
 
       parser.parseSummary.mockRejectedValueOnce(error)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       await expect(provider.getJobsByCount(3)).rejects.toBe(error)
     })

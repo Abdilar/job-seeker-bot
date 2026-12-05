@@ -13,7 +13,7 @@ import { WAIT_UNTIL } from '../../constants'
 import {
   DETAIL_ELEMENT_SELECTOR,
   JOB_IN_JA_URL,
-  SUMMERY_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './job-in-ja.constant'
 
 import type { JobParser } from '../../parsers'
@@ -262,7 +262,7 @@ describe('JobInJaProduct', () => {
     const pagination = paginationElement ?? createPaginationElement(String(pageJobCounts.length))
 
     page.locator.mockImplementation((selector: string): Locator => {
-      if (selector === SUMMERY_ELEMENT_SELECTOR) {
+      if (selector === SUMMARY_ELEMENT_SELECTOR) {
         const element = summaryElements.shift()
 
         if (!element) {
@@ -332,14 +332,14 @@ describe('JobInJaProduct', () => {
   })
 
   // ------------------------------------------------
-  // initializeSummery
+  // initializeSummary
   // ------------------------------------------------
 
-  describe('initializeSummery', () => {
+  describe('initializeSummary', () => {
     it('should navigate to the Jobinja website', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(page.goto).toHaveBeenCalledTimes(1)
 
@@ -351,15 +351,15 @@ describe('JobInJaProduct', () => {
     it('should locate the main summary element', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
-      expect(page.locator).toHaveBeenCalledWith(SUMMERY_ELEMENT_SELECTOR)
+      expect(page.locator).toHaveBeenCalledWith(SUMMARY_ELEMENT_SELECTOR)
     })
 
     it('should locate the pagination elements', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       expect(page.locator).toHaveBeenCalledWith(PAGINATION_SELECTOR)
     })
@@ -367,7 +367,7 @@ describe('JobInJaProduct', () => {
     it('should use one page when pagination does not exist', async () => {
       setupSummaryPages([2], createLocator({ count: 0 }))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -378,7 +378,7 @@ describe('JobInJaProduct', () => {
     it.each(['۲', '2'])('should convert pagination value "%s"', async (lastPage) => {
       setupSummaryPages([1, 1], createPaginationElement(lastPage))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -391,7 +391,7 @@ describe('JobInJaProduct', () => {
       async (lastPage) => {
         setupSummaryPages([1], createPaginationElement(lastPage))
 
-        await provider.initializeSummery()
+        await provider.initializeSummary()
 
         const result = await provider.getJobs()
 
@@ -405,7 +405,7 @@ describe('JobInJaProduct', () => {
 
       page.goto.mockRejectedValueOnce(error)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
 
     it('should propagate pagination errors', async () => {
@@ -417,7 +417,7 @@ describe('JobInJaProduct', () => {
 
       setupSummaryPages([1], pagination)
 
-      await expect(provider.initializeSummery()).rejects.toBe(error)
+      await expect(provider.initializeSummary()).rejects.toBe(error)
     })
   })
 
@@ -439,7 +439,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValueOnce(firstJob).mockResolvedValueOnce(secondJob)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -451,7 +451,7 @@ describe('JobInJaProduct', () => {
     it('should fetch jobs from all available pages', async () => {
       setupSummaryPages([2, 3, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -465,7 +465,7 @@ describe('JobInJaProduct', () => {
     it('should navigate to the correct pagination URLs', async () => {
       setupSummaryPages([1, 1, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(page.goto).toHaveBeenNthCalledWith(1, JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
@@ -482,7 +482,7 @@ describe('JobInJaProduct', () => {
     it('should delay between pages', async () => {
       setupSummaryPages([1, 1, 1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(randomDelayMock).toHaveBeenCalledTimes(2)
@@ -493,7 +493,7 @@ describe('JobInJaProduct', () => {
     it('should not delay after the last page', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(randomDelayMock).not.toHaveBeenCalled()
@@ -502,7 +502,7 @@ describe('JobInJaProduct', () => {
     it('should not fetch the latest saved job', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(service.getLatestJobByProvider).not.toHaveBeenCalled()
@@ -511,7 +511,7 @@ describe('JobInJaProduct', () => {
     it('should not filter jobs by publication date', async () => {
       setupSummaryPages([2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -529,7 +529,7 @@ describe('JobInJaProduct', () => {
         .mockResolvedValueOnce(undefined)
         .mockResolvedValueOnce(validJob)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -543,7 +543,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -553,7 +553,7 @@ describe('JobInJaProduct', () => {
     it('should return an empty array when no job elements exist', async () => {
       setupSummaryPages([0])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -577,7 +577,7 @@ describe('JobInJaProduct', () => {
         .mockResolvedValueOnce(null)
         .mockRejectedValueOnce(new Error('Second page navigation failed'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -591,7 +591,7 @@ describe('JobInJaProduct', () => {
 
       randomDelayMock.mockRejectedValueOnce(new Error('Delay failed'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -604,7 +604,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockRejectedValueOnce(new Error('Parser failed'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -625,7 +625,7 @@ describe('JobInJaProduct', () => {
     it('should fetch the latest saved Jobinja job', async () => {
       setupSummaryPages([1])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(service.getLatestJobByProvider).toHaveBeenCalledTimes(1)
@@ -640,7 +640,7 @@ describe('JobInJaProduct', () => {
 
       isRecentMock.mockReturnValue(true)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -662,7 +662,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(crawledJob)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(isRecentMock).toHaveBeenCalledWith(
@@ -679,7 +679,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(job)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobs()
 
       expect(isRecentMock).toHaveBeenCalledWith(job.postedAt, undefined, TEHRAN_TIMEZONE)
@@ -710,7 +710,7 @@ describe('JobInJaProduct', () => {
         (postedAt: Date) => postedAt.getTime() >= new Date('2026-01-09T10:00:00Z').getTime(),
       )
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -722,7 +722,7 @@ describe('JobInJaProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -738,7 +738,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(job)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -751,7 +751,7 @@ describe('JobInJaProduct', () => {
 
       isRecentMock.mockReturnValue(true)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -765,7 +765,7 @@ describe('JobInJaProduct', () => {
 
       isRecentMock.mockReturnValue(false)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -783,7 +783,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(job)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -796,7 +796,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -808,7 +808,7 @@ describe('JobInJaProduct', () => {
     it('should stop when no job elements exist', async () => {
       setupSummaryPages([0, 2])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -821,7 +821,7 @@ describe('JobInJaProduct', () => {
 
       page.goto.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('Navigation failed'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -845,7 +845,7 @@ describe('JobInJaProduct', () => {
         throw new Error('Date comparison failed')
       })
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobs()
 
@@ -862,7 +862,7 @@ describe('JobInJaProduct', () => {
     it.each([1, 2, 3, 5])('should fetch exactly %i jobs', async (count) => {
       setupSummaryPages([5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobsByCount(count)
 
@@ -874,7 +874,7 @@ describe('JobInJaProduct', () => {
     it('should not navigate to another page', async () => {
       setupSummaryPages([5, 5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(2)
 
       expect(page.goto).toHaveBeenCalledTimes(1)
@@ -883,7 +883,7 @@ describe('JobInJaProduct', () => {
     it('should not apply a random delay', async () => {
       setupSummaryPages([5])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(2)
 
       expect(randomDelayMock).not.toHaveBeenCalled()
@@ -899,7 +899,7 @@ describe('JobInJaProduct', () => {
         .mockResolvedValueOnce(undefined)
         .mockResolvedValueOnce(job)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobsByCount(3)
 
@@ -911,7 +911,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockResolvedValue(undefined)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       const result = await provider.getJobsByCount(3)
 
@@ -925,7 +925,7 @@ describe('JobInJaProduct', () => {
     it('should throw an error when count is zero', async () => {
       setupSummaryPages([3])
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       await expect(provider.getJobsByCount(0)).rejects.toThrow('No job elements found.')
 
@@ -939,7 +939,7 @@ describe('JobInJaProduct', () => {
 
       parser.parseSummary.mockRejectedValueOnce(error)
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
 
       await expect(provider.getJobsByCount(1)).rejects.toBe(error)
     })
@@ -960,7 +960,7 @@ describe('JobInJaProduct', () => {
         .mockReturnValueOnce(summaryElement)
         .mockReturnValueOnce(createPaginationElement('۱'))
 
-      await provider.initializeSummery()
+      await provider.initializeSummary()
       await provider.getJobsByCount(2)
 
       expect(parser.parseSummary).toHaveBeenNthCalledWith(1, firstJobElement)

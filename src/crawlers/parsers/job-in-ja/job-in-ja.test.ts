@@ -453,7 +453,7 @@ describe('JobInJaParser', () => {
 
         await parser.parseSummary(content)
 
-        expect(errorSpy).toHaveBeenCalledWith('Jobinja summery parser has been occurred an Error!')
+        expect(errorSpy).toHaveBeenCalledWith('Jobinja summary parser has been occurred an Error!')
       })
 
       it('should parse another summary after a failure', async () => {
