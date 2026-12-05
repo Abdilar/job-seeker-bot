@@ -20,12 +20,23 @@ describe('JobExpirationScheduler', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it('schedules expiration with the timezone', () => {
     new JobExpirationScheduler(task).start()
 
     expect(scheduleMock).toHaveBeenCalledWith('0 3 * * *', expect.any(Function), {
+      timezone: JOB_POSTING_TIMEZONE,
+    })
+  })
+
+  it('reads the schedule time from the environment', () => {
+    vi.stubEnv('JOB_EXPIRATION_SCHEDULE_TIME', '0 5 * * *')
+
+    new JobExpirationScheduler(task).start()
+
+    expect(scheduleMock).toHaveBeenCalledWith('0 5 * * *', expect.any(Function), {
       timezone: JOB_POSTING_TIMEZONE,
     })
   })

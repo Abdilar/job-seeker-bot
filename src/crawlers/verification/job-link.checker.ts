@@ -31,7 +31,7 @@ const fetchPage = async (url: string): Promise<number> => {
 
 export class JobLinkChecker implements IJobLinkChecker {
   supports(provider: EProvider): boolean {
-    // Only these providers return 404 for missing jobs; IranTalent returns 200.
+    // NOTE: Only these providers return 404 for missing jobs; IranTalent returns 200.
     return provider === EProvider.JOB_IN_JA || provider === EProvider.JOB_VISION
   }
 

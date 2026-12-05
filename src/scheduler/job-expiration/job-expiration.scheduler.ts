@@ -2,14 +2,14 @@ import cron from 'node-cron'
 import { JOB_POSTING_TIMEZONE } from '../../crawlers/constants'
 import type { ExpireJobsTask } from '../../tasks'
 
-const SCHEDULE_TIME = '0 3 * * *'
-
 export class JobExpirationScheduler {
   constructor(private readonly expireJobs: Pick<ExpireJobsTask, 'run'>) {}
 
   start(): void {
+    const scheduleTime = process.env.JOB_EXPIRATION_SCHEDULE_TIME || '0 3 * * *'
+
     cron.schedule(
-      SCHEDULE_TIME,
+      scheduleTime,
       async () => {
         try {
           await this.expireJobs.run()
@@ -24,6 +24,6 @@ export class JobExpirationScheduler {
     )
 
     // eslint-disable-next-line no-console
-    console.log(`Job expiration scheduler started with "${SCHEDULE_TIME}".`)
+    console.log(`Job expiration scheduler started with "${scheduleTime}".`)
   }
 }
