@@ -36,18 +36,14 @@ describe('JobLinkChecker', () => {
     expect(result.status).toBeUndefined()
   })
 
-  it('returns removed for 404, 410, and redirects', async () => {
+  it('returns removed for 404 and redirects', async () => {
     fetchMock.mockResolvedValueOnce(response(404))
     const notFound = await checker.check(url)
-
-    fetchMock.mockResolvedValueOnce(response(410))
-    const gone = await checker.check(url)
 
     fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/'))
     const redirected = await checker.check(url)
 
     expect(notFound.status).toBe(EJobStatus.REMOVED)
-    expect(gone.status).toBe(EJobStatus.REMOVED)
     expect(redirected.status).toBe(EJobStatus.REMOVED)
   })
 
@@ -85,10 +81,14 @@ describe('JobLinkChecker', () => {
     expect(result.status).toBeUndefined()
   })
 
-  it('returns no status for transient errors', async () => {
+  it('returns no status for other non-200 responses', async () => {
+    fetchMock.mockResolvedValueOnce(response(410))
+    const gone = await checker.check(url)
+
     fetchMock.mockResolvedValueOnce(response(403))
     const forbidden = await checker.check(url)
 
+    expect(gone.status).toBeUndefined()
     expect(forbidden.status).toBeUndefined()
   })
 })

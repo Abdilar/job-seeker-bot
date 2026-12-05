@@ -74,7 +74,7 @@ export class JobLinkChecker implements IJobLinkChecker {
     try {
       const page = await fetchPage(url)
 
-      if (page.status === 404 || page.status === 410) {
+      if (page.status === 404) {
         return { status: EJobStatus.REMOVED }
       }
 
