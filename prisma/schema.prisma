@@ -37,21 +37,20 @@ enum EJobStatus {
 }
 
 model Job {
-  id             String     @id @default(cuid())
-  title          String
-  url            String     @unique
-  contractType   String
-  salary         String?
-  postedAt       DateTime?
-  provider       EProvider
-  status         EJobStatus @default(ACTIVE)
-  lastVerifiedAt DateTime?
-  companyId      String
-  company        Company    @relation(fields: [companyId], references: [id])
-  locationId     String
-  location       Location   @relation(fields: [locationId], references: [id])
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  id           String     @id @default(cuid())
+  title        String
+  url          String     @unique
+  contractType String
+  salary       String?
+  postedAt     DateTime?
+  provider     EProvider
+  status       EJobStatus @default(ACTIVE)
+  companyId    String
+  company      Company    @relation(fields: [companyId], references: [id])
+  locationId   String
+  location     Location   @relation(fields: [locationId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   @@index([status, postedAt])
 }

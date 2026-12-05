@@ -38,7 +38,6 @@ describe('JobService', () => {
   const findPaginatedMock = vi.fn<IJobRepository['findPaginated']>()
   const expireOlderThanMock = vi.fn<IJobRepository['expireOlderThan']>()
   const updateVerificationMock = vi.fn<IJobRepository['updateVerification']>()
-  const touchVerificationMock = vi.fn<IJobRepository['touchVerification']>()
   const existsMock = vi.fn<IJobRepository['exists']>()
   const countMock = vi.fn<IJobRepository['count']>()
 
@@ -53,7 +52,6 @@ describe('JobService', () => {
     findPaginated: findPaginatedMock,
     expireOlderThan: expireOlderThanMock,
     updateVerification: updateVerificationMock,
-    touchVerification: touchVerificationMock,
     exists: existsMock,
     count: countMock,
   }

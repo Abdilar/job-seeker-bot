@@ -2,7 +2,6 @@ import type { EJobStatus, EProvider } from '../../types'
 
 export interface IJobLinkCheck {
   status?: EJobStatus
-  checkedAt: Date
 }
 
 export interface IJobLinkChecker {

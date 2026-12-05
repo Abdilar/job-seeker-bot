@@ -21,7 +21,6 @@ export interface ICrawledJob extends IBaseJob {
 export interface IJob extends ICrawledJob {
   id: string
   status: EJobStatus
-  lastVerifiedAt?: Date
   createdAt?: Date
   updatedAt?: Date
 }

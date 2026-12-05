@@ -92,7 +92,6 @@ export class JobRepository implements IJobRepository {
       postedAt: data.postedAt ? new Date(data.postedAt) : undefined,
       provider: domainProviderMap[data.provider],
       status: prismaJobStatusToDomainMap[data.status],
-      lastVerifiedAt: data.lastVerifiedAt ? new Date(data.lastVerifiedAt) : undefined,
       createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
       updatedAt: data.updatedAt ? new Date(data.updatedAt) : undefined,
       salary: data.salary ?? undefined,
@@ -260,15 +259,7 @@ export class JobRepository implements IJobRepository {
       where: { id },
       data: {
         status: jobStatusToPrismaMap[update.status],
-        lastVerifiedAt: update.checkedAt,
       },
-    })
-  }
-
-  async touchVerification(id: string, checkedAt: Date): Promise<void> {
-    await prisma.job.update({
-      where: { id },
-      data: { lastVerifiedAt: checkedAt },
     })
   }
 

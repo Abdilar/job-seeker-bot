@@ -123,7 +123,6 @@ describe('bot bootstrap', () => {
     expect(verificationServiceConstructorMock).toHaveBeenCalledWith(
       repositoryInstance,
       expect.anything(),
-      expect.any(Number),
     )
     expect(jobLinkCheckerConstructorMock).toHaveBeenCalledOnce()
 

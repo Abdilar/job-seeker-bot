@@ -52,7 +52,6 @@ const prismaJob: Job & { company: Company; location: Location } = {
   postedAt: new Date('2026-11-01T10:00:00.000Z'),
   provider: PrismaProvider.JOB_IN_JA,
   status: PrismaJobStatus.ACTIVE,
-  lastVerifiedAt: null,
   companyId: company.id,
   company,
   locationId: location.id,
@@ -90,28 +89,14 @@ describe('JobRepository status support', () => {
     expect(updateArgs.data.status).toBe(PrismaJobStatus.EXPIRED)
   })
 
-  it('updates the verification fields of an inactive job', async () => {
-    const checkedAt = new Date('2026-11-23T10:00:00.000Z')
-
-    await repository.updateVerification('job-1', { status: EJobStatus.EXPIRED, checkedAt })
+  it('updates the status after verification', async () => {
+    await repository.updateVerification('job-1', { status: EJobStatus.REMOVED })
 
     expect(jobMock.update).toHaveBeenCalledWith({
       where: { id: 'job-1' },
       data: {
-        status: PrismaJobStatus.EXPIRED,
-        lastVerifiedAt: checkedAt,
+        status: PrismaJobStatus.REMOVED,
       },
-    })
-  })
-
-  it('touches the verification time without changing the status', async () => {
-    const checkedAt = new Date('2026-11-23T10:00:00.000Z')
-
-    await repository.touchVerification('job-1', checkedAt)
-
-    expect(jobMock.update).toHaveBeenCalledWith({
-      where: { id: 'job-1' },
-      data: { lastVerifiedAt: checkedAt },
     })
   })
 

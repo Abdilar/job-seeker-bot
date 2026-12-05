@@ -8,7 +8,6 @@ export type PrismaJobType = Job & {
 
 export interface IJobVerificationUpdate {
   status: EJobStatus
-  checkedAt: Date
 }
 
 export interface IJobRepository {
@@ -22,7 +21,6 @@ export interface IJobRepository {
   findPaginated(page: number, limit: number, filter?: IJobFilter): Promise<IJob[]>
   expireOlderThan(cutoff: Date): Promise<number>
   updateVerification(id: string, update: IJobVerificationUpdate): Promise<void>
-  touchVerification(id: string, checkedAt: Date): Promise<void>
   exists(url: string): Promise<boolean>
   count(filter?: IJobFilter): Promise<number>
 }

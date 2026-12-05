@@ -71,26 +71,24 @@ export class JobLinkChecker implements IJobLinkChecker {
   }
 
   async check(url: string): Promise<IJobLinkCheck> {
-    const checkedAt = new Date()
-
     try {
       const page = await fetchPage(url)
 
       if (page.status === 404 || page.status === 410) {
-        return { status: EJobStatus.REMOVED, checkedAt }
+        return { status: EJobStatus.REMOVED }
       }
 
       if (page.status !== 200) {
-        return { checkedAt }
+        return {}
       }
 
       if (isRedirectedAway(url, page.finalUrl)) {
-        return { status: EJobStatus.REMOVED, checkedAt }
+        return { status: EJobStatus.REMOVED }
       }
 
-      return { checkedAt }
+      return {}
     } catch {
-      return { checkedAt }
+      return {}
     }
   }
 }

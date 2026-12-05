@@ -8,11 +8,7 @@ dotenv.config()
 
 const repository = new JobRepository()
 const jobService = new JobService(repository)
-const verificationService = new JobVerificationService(
-  repository,
-  new JobLinkChecker(),
-  Number(process.env.JOB_VERIFY_CACHE_MINUTES) || 360,
-)
+const verificationService = new JobVerificationService(repository, new JobLinkChecker())
 
 const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN
 
