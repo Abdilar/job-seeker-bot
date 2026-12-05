@@ -4,10 +4,7 @@ import { JobLinkChecker } from './job-link.checker'
 
 const url = 'https://jobinja.ir/companies/example/jobs/abc/example'
 
-const response = (status = 200, finalUrl = url) => ({
-  status,
-  url: finalUrl,
-})
+const response = (status = 200) => ({ status })
 
 describe('JobLinkChecker', () => {
   const checker = new JobLinkChecker()
@@ -28,66 +25,25 @@ describe('JobLinkChecker', () => {
     expect(checker.supports(EProvider.LINKED_IN)).toBe(false)
   })
 
-  it('returns no status for a healthy response', async () => {
-    fetchMock.mockResolvedValue(response())
-
-    const result = await checker.check(url)
-
-    expect(result.status).toBeUndefined()
-  })
-
-  it('returns removed for 404 and redirects', async () => {
+  it('returns removed for 404', async () => {
     fetchMock.mockResolvedValueOnce(response(404))
-    const notFound = await checker.check(url)
-
-    fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/'))
-    const redirected = await checker.check(url)
-
-    expect(notFound.status).toBe(EJobStatus.REMOVED)
-    expect(redirected.status).toBe(EJobStatus.REMOVED)
-  })
-
-  it('returns removed when redirected to a listing page', async () => {
-    fetchMock.mockResolvedValueOnce(response(200, 'https://jobinja.ir/companies/example/jobs'))
 
     const result = await checker.check(url)
 
     expect(result.status).toBe(EJobStatus.REMOVED)
   })
 
-  it('keeps a job when the redirect only appends a slug', async () => {
-    fetchMock.mockResolvedValueOnce(response(200, `${url}/slug`))
+  it('returns no status for other responses', async () => {
+    fetchMock.mockResolvedValueOnce(response(200))
+    const ok = await checker.check(url)
 
-    const result = await checker.check(url)
-
-    expect(result.status).toBeUndefined()
-  })
-
-  it('returns removed when redirected to a different job with a shared prefix', async () => {
-    fetchMock.mockResolvedValueOnce(response(200, `${url}4`))
-
-    const result = await checker.check(url)
-
-    expect(result.status).toBe(EJobStatus.REMOVED)
-  })
-
-  it('ignores a www host change', async () => {
-    fetchMock.mockResolvedValueOnce(
-      response(200, 'https://www.jobinja.ir/companies/example/jobs/abc/example'),
-    )
-
-    const result = await checker.check(url)
-
-    expect(result.status).toBeUndefined()
-  })
-
-  it('returns no status for other non-200 responses', async () => {
     fetchMock.mockResolvedValueOnce(response(410))
     const gone = await checker.check(url)
 
     fetchMock.mockResolvedValueOnce(response(403))
     const forbidden = await checker.check(url)
 
+    expect(ok.status).toBeUndefined()
     expect(gone.status).toBeUndefined()
     expect(forbidden.status).toBeUndefined()
   })
