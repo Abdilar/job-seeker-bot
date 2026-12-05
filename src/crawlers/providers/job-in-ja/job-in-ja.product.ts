@@ -8,7 +8,7 @@ import type { JobParser } from '../../parsers'
 import {
   DETAIL_ELEMENT_SELECTOR,
   JOB_IN_JA_URL,
-  SUMMERY_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './job-in-ja.constant'
 import { getElement, isRecent, randomDelay } from '../../../utilities'
 import { JobExtractionService, type IJobService } from '../../../services'
@@ -18,7 +18,7 @@ import { JobExtractionApi } from '../../../api'
 export class JobInJaProduct implements IJobProvider {
   private lastPage: number = 1
   private currentPage: number = 1
-  private mainSummeryElement?: Locator
+  private mainSummaryElement?: Locator
 
   constructor(
     private readonly page: Page,
@@ -27,9 +27,9 @@ export class JobInJaProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
-  async initializeSummery(): Promise<void> {
+  async initializeSummary(): Promise<void> {
     await this.page.goto(JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
-    this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+    this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPage()
   }
@@ -56,7 +56,7 @@ export class JobInJaProduct implements IJobProvider {
       await this.page.goto(`${JOB_IN_JA_URL}&page=${this.currentPage}`, {
         waitUntil: WAIT_UNTIL,
       })
-      this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+      this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
     }
   }
 
@@ -132,10 +132,10 @@ export class JobInJaProduct implements IJobProvider {
   }
 
   private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
-    if (!this.mainSummeryElement) {
-      throw new Error(`mainElement is required: ${this.mainSummeryElement}`)
+    if (!this.mainSummaryElement) {
+      throw new Error(`mainSummaryElement is required: ${this.mainSummaryElement}`)
     }
-    const jobElements = this.mainSummeryElement.locator('.c-jobListView__item')
+    const jobElements = this.mainSummaryElement.locator('.c-jobListView__item')
     const jobCount = count ?? (await jobElements.count())
 
     if (!jobCount) {

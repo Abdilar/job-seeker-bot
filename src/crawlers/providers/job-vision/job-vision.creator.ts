@@ -20,7 +20,7 @@ export class JobVisionCreator extends JobProvider {
     const jobParser = new JobParser(jobVisionParser)
     const provider = new JobVisionProduct(page, jobParser, this.service, this.crawlMode)
     if (this.jobMode === ECrawlJobMode.SUMMARY) {
-      await provider.initializeSummery()
+      await provider.initializeSummary()
     }
     return provider
   }

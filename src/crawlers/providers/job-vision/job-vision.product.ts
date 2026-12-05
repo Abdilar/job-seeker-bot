@@ -8,7 +8,7 @@ import {
   DETAIL_ELEMENT_SELECTOR,
   JOB_ELEMENT_SELECTOR,
   JOB_VISION_URL,
-  SUMMERY_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './job-vision.constant'
 import { getElement, isRecent, randomDelay, waitForElements } from '../../../utilities'
 import { toEnglishDigits } from '../../utilities'
@@ -19,7 +19,7 @@ import { JobExtractionApi } from '../../../api'
 export class JobVisionProduct implements IJobProvider {
   private lastPage: number = 1
   private currentPage: number = 1
-  private mainSummeryElement?: Locator
+  private mainSummaryElement?: Locator
 
   constructor(
     private readonly page: Page,
@@ -28,12 +28,12 @@ export class JobVisionProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
-  async initializeSummery(): Promise<void> {
+  async initializeSummary(): Promise<void> {
     // NOTE: The list is cached in sessionStorage, so `?page=` is ignored unless the cache is cleared on every navigation.
     await this.page.addInitScript('sessionStorage.clear()')
     await this.page.goto(JOB_VISION_URL, { waitUntil: WAIT_UNTIL })
     await waitForElements(this.page, 'job-card > a')
-    this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+    this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPage()
   }
@@ -55,7 +55,7 @@ export class JobVisionProduct implements IJobProvider {
       return 1
     }
 
-    const jobCards = (await this.mainSummeryElement?.locator(JOB_ELEMENT_SELECTOR).count()) ?? 1
+    const jobCards = (await this.mainSummaryElement?.locator(JOB_ELEMENT_SELECTOR).count()) ?? 1
 
     return Math.ceil(totalJobs / jobCards)
   }
@@ -67,7 +67,7 @@ export class JobVisionProduct implements IJobProvider {
         waitUntil: WAIT_UNTIL,
       })
       await waitForElements(this.page, 'job-card > a')
-      this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+      this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
     }
   }
 
@@ -147,10 +147,10 @@ export class JobVisionProduct implements IJobProvider {
   }
 
   private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
-    if (!this.mainSummeryElement) {
-      throw new Error(`mainSummeryElement is required: ${this.mainSummeryElement}`)
+    if (!this.mainSummaryElement) {
+      throw new Error(`mainSummaryElement is required: ${this.mainSummaryElement}`)
     }
-    const jobElements = this.mainSummeryElement.locator(JOB_ELEMENT_SELECTOR)
+    const jobElements = this.mainSummaryElement.locator(JOB_ELEMENT_SELECTOR)
     const jobCount = count ?? (await jobElements.count())
 
     if (!jobCount) {

@@ -9,7 +9,7 @@ import {
   DETAIL_ELEMENT_SELECTOR,
   IRAN_TALENT_URL,
   JOB_ELEMENT_SELECTOR,
-  SUMMERY_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './iran-talent.constant'
 import { getElement, isRecent, randomDelay, waitForElements } from '../../../utilities'
 import { JobExtractionService, type IJobService } from '../../../services'
@@ -20,7 +20,7 @@ import { JobExtractionApi } from '../../../api'
 export class IranTalentProduct implements IJobProvider {
   private lastPage: number = 1
   private currentPage: number = 1
-  private mainSummeryElement?: Locator
+  private mainSummaryElement?: Locator
   private searchStateLoaded = false
   private searchState?: IIranTalentSearchState
   private searchStateWarningShown = false
@@ -32,10 +32,10 @@ export class IranTalentProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
-  async initializeSummery(): Promise<void> {
+  async initializeSummary(): Promise<void> {
     await this.page.goto(IRAN_TALENT_URL, { waitUntil: WAIT_UNTIL })
     await waitForElements(this.page, JOB_ELEMENT_SELECTOR)
-    this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+    this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPageFromPagination()
   }
@@ -70,7 +70,7 @@ export class IranTalentProduct implements IJobProvider {
         waitUntil: WAIT_UNTIL,
       })
       await waitForElements(this.page, JOB_ELEMENT_SELECTOR)
-      this.mainSummeryElement = getElement(this.page, SUMMERY_ELEMENT_SELECTOR)
+      this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
     }
   }
 
@@ -150,14 +150,14 @@ export class IranTalentProduct implements IJobProvider {
   }
 
   private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
-    if (!this.mainSummeryElement) {
-      throw new Error(`mainSummeryElement is required: ${this.mainSummeryElement}`)
+    if (!this.mainSummaryElement) {
+      throw new Error(`mainSummaryElement is required: ${this.mainSummaryElement}`)
     }
 
     // NOTE: `fetchJobs()` runs once per navigated page, so the search state is read once per page here instead of being cached per parser.
     // this.parser.setParser(new IranTalentParser(await this.readContractTypes()))
 
-    const jobElements = this.mainSummeryElement.locator(JOB_ELEMENT_SELECTOR)
+    const jobElements = this.mainSummaryElement.locator(JOB_ELEMENT_SELECTOR)
     const jobCount = count ?? (await jobElements.count())
 
     if (!jobCount) {

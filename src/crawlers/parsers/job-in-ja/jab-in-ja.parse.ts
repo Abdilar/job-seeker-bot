@@ -48,7 +48,7 @@ export class JobInJaParser implements IJobParserStrategy {
       }
     } catch {
       // eslint-disable-next-line no-console
-      console.error(`Jobinja summery parser has been occurred an Error!`)
+      console.error(`Jobinja summary parser has been occurred an Error!`)
       return undefined
     }
   }

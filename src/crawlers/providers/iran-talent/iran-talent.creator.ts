@@ -21,7 +21,7 @@ export class IranTalentCreator extends JobProvider {
     const jobParser = new JobParser(new IranTalentParser())
     const provider = new IranTalentProduct(page, jobParser, this.service, this.crawlMode)
     if (this.jobMode === ECrawlJobMode.SUMMARY) {
-      await provider.initializeSummery()
+      await provider.initializeSummary()
     }
     return provider
   }

@@ -20,7 +20,7 @@ export class JobInJaCreator extends JobProvider {
     const jobParser = new JobParser(jobInJaParser)
     const provider = new JobInJaProduct(page, jobParser, this.service, this.crawlMode)
     if (this.jobMode === ECrawlJobMode.SUMMARY) {
-      await provider.initializeSummery()
+      await provider.initializeSummary()
     }
     // eslint-disable-next-line no-console
     console.log('jobinja: createProvider(page)')
