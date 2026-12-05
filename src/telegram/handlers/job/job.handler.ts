@@ -1,6 +1,7 @@
 import { Bot } from 'grammy'
 import { IJobHandler } from './job.model'
 import type { IJobService, IJobVerificationService } from '../../../services'
+import type { IJob } from '../../../types'
 import { JobFormatter } from '../../formatters'
 import { TelegramContextType } from '../../telegram.model'
 import { JobDetailsKeyboard } from '../../keyboards'
@@ -42,16 +43,27 @@ export class JobHandler implements IJobHandler {
     }
 
     await context.answerCallbackQuery()
+    await this.showDetails(context, job, page)
 
-    const verifiedJob = await this.verificationService.verify(job).catch((error) => {
-      // eslint-disable-next-line no-console
-      console.error('Job verification failed:', error)
+    // Verify after showing the detail so a slow source cannot block the update loop.
+    void this.verificationService
+      .verify(job)
+      .then((verifiedJob) => {
+        if (verifiedJob.status === job.status) {
+          return
+        }
 
-      return job
-    })
+        return this.showDetails(context, verifiedJob, page)
+      })
+      .catch((error) => {
+        // eslint-disable-next-line no-console
+        console.error('Job verification failed:', error)
+      })
+  }
 
-    const message = this.jobFormatter.formatDetail(verifiedJob)
-    const keyboard = this.detailsKeyboard.create(verifiedJob.url, page)
+  private async showDetails(context: TelegramContextType, job: IJob, page: number): Promise<void> {
+    const message = this.jobFormatter.formatDetail(job)
+    const keyboard = this.detailsKeyboard.create(job.url, page)
 
     await context.editMessageText(message, {
       parse_mode: 'HTML',

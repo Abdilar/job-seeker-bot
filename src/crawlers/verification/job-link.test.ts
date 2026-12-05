@@ -47,4 +47,12 @@ describe('JobLinkChecker', () => {
     expect(gone.status).toBeUndefined()
     expect(forbidden.status).toBeUndefined()
   })
+
+  it('returns no status when the request fails', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network'))
+
+    const result = await checker.check(url)
+
+    expect(result.status).toBeUndefined()
+  })
 })

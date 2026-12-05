@@ -80,6 +80,21 @@ describe('JobRenderer', () => {
     expect(context.editMessageText).not.toHaveBeenCalled()
   })
 
+  it('edits the message when the current page becomes empty', async () => {
+    getJobsMock.mockResolvedValue([])
+    countMock.mockResolvedValue(0)
+
+    const context = createContext()
+
+    await new JobRenderer(jobService).render(context as never, 2, true)
+
+    expect(context.editMessageText).toHaveBeenCalledWith('متاسفانه شغلی یافت نشد!', {
+      reply_markup: { inline_keyboard: [] },
+    })
+
+    expect(context.reply).not.toHaveBeenCalled()
+  })
+
   it('renders the requested page', async () => {
     getJobsMock.mockResolvedValue([job])
     countMock.mockResolvedValue(PAGINATION_LIMIT * 3)

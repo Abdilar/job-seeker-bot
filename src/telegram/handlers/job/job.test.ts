@@ -127,7 +127,7 @@ describe('JobHandler', () => {
     )
   })
 
-  it('verifies the job before showing its details', async () => {
+  it('re-edits the details when verification changes the status', async () => {
     getJobMock.mockResolvedValue(job)
     verifyMock.mockResolvedValue({ ...job, status: EJobStatus.EXPIRED })
 
@@ -145,7 +145,16 @@ describe('JobHandler', () => {
     )
 
     expect(verifyMock).toHaveBeenCalledWith(job)
-    expect(editMessageTextMock).toHaveBeenCalledWith(
+    expect(editMessageTextMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('Senior Frontend Engineer'),
+      expect.anything(),
+    )
+
+    await vi.waitFor(() => expect(editMessageTextMock).toHaveBeenCalledTimes(2))
+
+    expect(editMessageTextMock).toHaveBeenNthCalledWith(
+      2,
       expect.stringContaining('این آگهی منقضی شده است'),
       expect.anything(),
     )
@@ -169,7 +178,9 @@ describe('JobHandler', () => {
       }),
     )
 
-    expect(consoleErrorMock).toHaveBeenCalled()
+    await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalled())
+
+    expect(editMessageTextMock).toHaveBeenCalledOnce()
     expect(editMessageTextMock).toHaveBeenCalledWith(
       expect.stringContaining('Senior Frontend Engineer'),
       expect.anything(),
