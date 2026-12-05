@@ -46,6 +46,7 @@ export class JobHandler implements IJobHandler {
     await this.showDetails(context, job, page)
 
     // Verify after showing the detail so a slow source cannot block the update loop.
+    // shortcut: a late status change can overwrite the list if the user already navigated back; add per-message tracking if that becomes common.
     void this.verificationService
       .verify(job)
       .then((verifiedJob) => {
