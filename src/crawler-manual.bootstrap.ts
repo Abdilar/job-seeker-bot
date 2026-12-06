@@ -4,8 +4,7 @@ import { JobRepository } from './repositories'
 import { JobService } from './services'
 import { CrawlJobsTask } from './tasks'
 import type { CrawlerFullArgumentsType } from './types'
-import { EProvider } from './types'
-import { providerCreator } from './utilities'
+import { providersCreator } from './utilities'
 
 async function run() {
   const args: Partial<CrawlerFullArgumentsType>[] = process.argv
@@ -24,20 +23,35 @@ async function run() {
         .join('')
       const value = item.split('=')[1].toUpperCase()
 
-      return { [key]: key === 'providers' ? value.replaceAll(' ', '').split(',') : value }
+      return {
+        [key]:
+          key === 'providers'
+            ? value
+                .replaceAll(' ', '')
+                .split(',')
+                .filter((i) => !!i)
+            : value,
+      }
     })
   const crawlArgs: CrawlerFullArgumentsType = Object.assign({}, ...args) as CrawlerFullArgumentsType
+
+  if (!crawlArgs?.providers?.length) {
+    // eslint-disable-next-line no-console
+    console.error("Manual: we don't find any providers...")
+    return
+  }
+
   const providers: JobProvider[] = []
   const repository = new JobRepository()
   const jobService = new JobService(repository)
   const crawlMode: ECrawlMode = crawlArgs.crawlMode ?? ECrawlMode.INCREMENTAL
   const jobMode: ECrawlJobMode = crawlArgs.jobMode ?? ECrawlJobMode.SUMMARY
 
-  if (crawlArgs?.providers) {
-    for (const provider of Object.values(EProvider)) {
-      providers.push(providerCreator(jobService, provider, jobMode, crawlMode))
-    }
-  }
+  const createdProviders = providersCreator(jobService, crawlArgs.providers, jobMode, crawlMode)
+  providers.push(...createdProviders)
+
+  // eslint-disable-next-line no-console
+  console.log('Manual: providers => ', { crawlArgs, providers })
 
   const crawlJobsTask = new CrawlJobsTask(jobService, providers)
   if (jobMode === ECrawlJobMode.SUMMARY) {

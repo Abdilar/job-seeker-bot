@@ -5,7 +5,7 @@
   "scripts": {
     "crawl:job-summary": "npx tsc && node dist/crawler-job.bootstrap.js --job-mode=summary --provider=job_in_ja",
     "crawl:job-detail": "npx tsc && node dist/crawler-job.bootstrap.js --job-mode=detail --provider=job_in_ja",
-    "crawl:manual": "npx tsc && node dist/crawler-manual.bootstrap.js --job-mode=summary --crawl-mode=full --providers=job_in_ja",
+    "crawl:manual": "npx tsc && node dist/crawler-manual.bootstrap.js --job-mode=summary --crawl-mode=full --providers=job_in_ja,job_vision",
     "crawl:incremental": "npx tsc && node dist/crawler-incremental.bootstrap.js",
     "build": "npx tsc",
     "typecheck": "npx tsc --noEmit",

@@ -2,7 +2,7 @@ import { ECrawlJobMode } from './constants'
 import { JobRepository } from './repositories'
 import { JobService } from './services'
 import type { EProvider, CrawlerJobArgumentsType } from './types'
-import { providerCreator } from './utilities'
+import { providersCreator } from './utilities'
 
 async function run() {
   const args: Partial<CrawlerJobArgumentsType>[] = process.argv
@@ -26,6 +26,12 @@ async function run() {
 
   const crawlArgs: CrawlerJobArgumentsType = Object.assign({}, ...args) as CrawlerJobArgumentsType
 
+  if (!crawlArgs?.provider) {
+    // eslint-disable-next-line no-console
+    console.error("Job: we don't find any provider...")
+    return
+  }
+
   const repository = new JobRepository()
   const jobService = new JobService(repository)
   const jobMode: ECrawlJobMode = crawlArgs.jobMode ?? ECrawlJobMode.SUMMARY
@@ -38,8 +44,8 @@ async function run() {
   }
 }
 
-async function crawlSummaryJob(service: JobService, eProvider?: EProvider) {
-  const provider = providerCreator(service, eProvider, ECrawlJobMode.SUMMARY)
+async function crawlSummaryJob(service: JobService, eProvider: EProvider) {
+  const provider = providersCreator(service, [eProvider], ECrawlJobMode.SUMMARY)[0]
 
   try {
     const providerName = provider.constructor.name.replaceAll('Creator', '')
@@ -62,8 +68,8 @@ async function crawlSummaryJob(service: JobService, eProvider?: EProvider) {
   }
 }
 
-async function crawlDetailJob(service: JobService, eProvider?: EProvider) {
-  const provider = providerCreator(service, eProvider, ECrawlJobMode.DETAIL)
+async function crawlDetailJob(service: JobService, eProvider: EProvider) {
+  const provider = providersCreator(service, [eProvider], ECrawlJobMode.DETAIL)[0]
 
   try {
     const providerName = provider.constructor.name.replaceAll('Creator', '')

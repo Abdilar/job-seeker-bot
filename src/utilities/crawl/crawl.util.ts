@@ -5,22 +5,29 @@ import { IranTalentCreator, JobInJaCreator, JobVisionCreator } from '../../crawl
 import type { IJobService } from '../../services'
 import { EProvider } from '../../types'
 
-export function providerCreator(
+export function providersCreator(
   service: IJobService,
-  provider?: EProvider,
+  providers: EProvider[],
   jobMode?: ECrawlJobMode,
   crawlMode?: ECrawlMode,
-): JobProvider {
-  switch (provider) {
-    case EProvider.JOB_IN_JA:
-      return new JobInJaCreator(service, jobMode, crawlMode)
-    case EProvider.JOB_VISION:
-      return new JobVisionCreator(service, jobMode, crawlMode)
-    case EProvider.IRAN_TALENT:
-      return new IranTalentCreator(service, jobMode, crawlMode)
-    default:
-      return new JobInJaCreator(service, jobMode, crawlMode)
+): JobProvider[] {
+  const result: JobProvider[] = []
+  for (const provider of Object.values(providers)) {
+    switch (provider) {
+      case EProvider.JOB_IN_JA:
+        result.push(new JobInJaCreator(service, jobMode, crawlMode))
+        break
+      case EProvider.JOB_VISION:
+        result.push(new JobVisionCreator(service, jobMode, crawlMode))
+        break
+      case EProvider.IRAN_TALENT:
+        result.push(new IranTalentCreator(service, jobMode, crawlMode))
+        break
+      default:
+        break
+    }
   }
+  return result
 }
 
 export function getElement(page: Page, selector: string): Locator {
