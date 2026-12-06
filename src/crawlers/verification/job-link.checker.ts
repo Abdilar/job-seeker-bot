@@ -10,7 +10,7 @@ const normalizeUrl = (url: string): string => {
   return parsed.toString()
 }
 
-const fetchPage = async (url: string): Promise<number> => {
+const fetchPageStatus = async (url: string): Promise<number> => {
   const response = await fetch(normalizeUrl(url), {
     redirect: 'follow',
     headers: {
@@ -35,7 +35,7 @@ export class JobLinkChecker implements IJobLinkChecker {
 
   async check(url: string): Promise<IJobLinkCheck> {
     try {
-      const status = await fetchPage(url)
+      const status = await fetchPageStatus(url)
 
       if (status === 404) {
         return { status: EJobStatus.REMOVED }
