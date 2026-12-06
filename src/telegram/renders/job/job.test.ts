@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { EContractType, EProvider, type IJob } from '../../../types'
+import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import type { IJobService } from '../../../services'
 import { PAGINATION_LIMIT } from '../../constants'
 import { JobRenderer } from '.'
@@ -19,6 +19,7 @@ describe('JobRenderer', () => {
     url: 'https://example.com/jobs/1',
     contractType: EContractType.FULL_TIME,
     provider: EProvider.JOB_IN_JA,
+    status: EJobStatus.ACTIVE,
     company: {
       fullName: 'Example Company',
     },
@@ -77,6 +78,21 @@ describe('JobRenderer', () => {
     expect(context.reply).toHaveBeenCalledWith('متاسفانه شغلی یافت نشد!')
 
     expect(context.editMessageText).not.toHaveBeenCalled()
+  })
+
+  it('edits the message when the current page becomes empty', async () => {
+    getJobsMock.mockResolvedValue([])
+    countMock.mockResolvedValue(0)
+
+    const context = createContext()
+
+    await new JobRenderer(jobService).render(context as never, 2, true)
+
+    expect(context.editMessageText).toHaveBeenCalledWith('متاسفانه شغلی یافت نشد!', {
+      reply_markup: { inline_keyboard: [] },
+    })
+
+    expect(context.reply).not.toHaveBeenCalled()
   })
 
   it('renders the requested page', async () => {

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { IJobService } from '../../../services'
-import { EContractType, EProvider, type IJob } from '../../../types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IJobService, IJobVerificationService } from '../../../services'
+import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import type { IJobRenderer } from '../../renders'
 import type { TelegramContextType } from '../../telegram.model'
 import { JobHandler } from './job.handler'
@@ -10,6 +10,7 @@ type Handler = (context: TelegramContextType) => Promise<void> | void
 describe('JobHandler', () => {
   const getJobMock = vi.fn<IJobService['getJob']>()
   const renderMock = vi.fn<IJobRenderer['render']>()
+  const verifyMock = vi.fn<IJobVerificationService['verify']>()
 
   const jobService = {
     getJob: getJobMock,
@@ -18,6 +19,10 @@ describe('JobHandler', () => {
   const jobRenderer = {
     render: renderMock,
   } as IJobRenderer
+
+  const verificationService = {
+    verify: verifyMock,
+  } as unknown as IJobVerificationService
 
   const commandMock = vi.fn<(command: string, handler: Handler) => void>()
 
@@ -34,6 +39,7 @@ describe('JobHandler', () => {
     url: 'https://example.com/jobs/1',
     contractType: EContractType.FULL_TIME,
     provider: EProvider.JOB_IN_JA,
+    status: EJobStatus.ACTIVE,
     salary: '100M',
     postedAt: new Date('2026-09-20'),
     company: {
@@ -51,13 +57,18 @@ describe('JobHandler', () => {
     }) as TelegramContextType
 
   const registerHandler = (): void => {
-    const handler = new JobHandler(jobService, jobRenderer)
+    const handler = new JobHandler(jobService, jobRenderer, verificationService)
 
     handler.register(bot as never)
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
+    verifyMock.mockImplementation(async (value) => value)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('registers jobs command and callback queries', () => {
@@ -110,6 +121,66 @@ describe('JobHandler', () => {
 
     expect(editMessageTextMock).toHaveBeenCalledOnce()
 
+    expect(editMessageTextMock).toHaveBeenCalledWith(
+      expect.stringContaining('Senior Frontend Engineer'),
+      expect.anything(),
+    )
+  })
+
+  it('re-edits the details when verification changes the status', async () => {
+    getJobMock.mockResolvedValue(job)
+    verifyMock.mockResolvedValue({ ...job, status: EJobStatus.EXPIRED })
+
+    registerHandler()
+
+    const detailsHandler = callbackQueryMock.mock.calls[0][1]
+    const editMessageTextMock = vi.fn()
+
+    await detailsHandler(
+      createContext({
+        match: ['jobs:job-1:3', 'job-1', '3'],
+        answerCallbackQuery: vi.fn(),
+        editMessageText: editMessageTextMock,
+      }),
+    )
+
+    expect(verifyMock).toHaveBeenCalledWith(job)
+    expect(editMessageTextMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('Senior Frontend Engineer'),
+      expect.anything(),
+    )
+
+    await vi.waitFor(() => expect(editMessageTextMock).toHaveBeenCalledTimes(2))
+
+    expect(editMessageTextMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('این آگهی منقضی شده است'),
+      expect.anything(),
+    )
+  })
+
+  it('shows the job details when verification fails', async () => {
+    getJobMock.mockResolvedValue(job)
+    verifyMock.mockRejectedValue(new Error('verification failed'))
+    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    registerHandler()
+
+    const detailsHandler = callbackQueryMock.mock.calls[0][1]
+    const editMessageTextMock = vi.fn()
+
+    await detailsHandler(
+      createContext({
+        match: ['jobs:job-1:3', 'job-1', '3'],
+        answerCallbackQuery: vi.fn(),
+        editMessageText: editMessageTextMock,
+      }),
+    )
+
+    await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalled())
+
+    expect(editMessageTextMock).toHaveBeenCalledOnce()
     expect(editMessageTextMock).toHaveBeenCalledWith(
       expect.stringContaining('Senior Frontend Engineer'),
       expect.anything(),
