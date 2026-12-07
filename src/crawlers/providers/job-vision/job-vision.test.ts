@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Locator, Page } from 'playwright'
+import type { Page } from 'playwright'
 
 import { EContractType, EJobStatus, EProvider, type ICrawledJob, type IJob } from '../../../types'
 import type { IJobService } from '../../../services'
