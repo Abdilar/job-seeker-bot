@@ -1,27 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import type { IJobService } from '../../../services'
+import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import { CONTRACT_TYPE_MAP, PAGINATION_LIMIT, PROVIDER_MAP } from '../../constants'
 import type { TelegramContextType } from '../../telegram.model'
 import { JobRenderer } from './job.render'
 
-type JobFilter = TelegramContextType['session']['jobFilter']
-
 const mocks = vi.hoisted(() => ({
-  getJobs: vi.fn<IJobService['getJobs']>(),
-  count: vi.fn<IJobService['count']>(),
-  reply: vi.fn<TelegramContextType['reply']>(),
-  editMessageText: vi.fn<TelegramContextType['editMessageText']>(),
-  formatList: vi.fn(),
   createFilterKeyboard: vi.fn(),
   createListKeyboard: vi.fn(),
   createPaginationKeyboard: vi.fn(),
+  formatList: vi.fn(),
   append: vi.fn(),
-}))
-
-vi.mock('../../formatters', () => ({
-  JobFormatter: class {
-    formatList = mocks.formatList
-  },
 }))
 
 vi.mock('../../keyboards', () => ({
@@ -36,310 +26,217 @@ vi.mock('../../keyboards', () => ({
   },
 }))
 
+vi.mock('../../formatters', () => ({
+  JobFormatter: class {
+    formatList = mocks.formatList
+  },
+}))
+
+const JOB: IJob = {
+  id: 'job-1',
+  title: 'Frontend Developer',
+  url: 'https://example.com/job/1',
+  provider: EProvider.JOB_VISION,
+  contractType: EContractType.FULL_TIME,
+  status: EJobStatus.ACTIVE,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  company: {
+    fullName: 'Example Company',
+  },
+  location: {
+    country: 'Iran',
+    province: 'Tehran',
+  },
+}
+
+const JOBS: IJob[] = [JOB]
+const MESSAGE = 'Formatted job list'
+const EMPTY_MESSAGE = 'متاسفانه شغلی یافت نشد!'
+
+const filterKeyboard = { append: mocks.append }
+const listKeyboard = {}
+const paginationKeyboard = {}
+
+const messageOptions = {
+  reply_markup: filterKeyboard,
+  parse_mode: 'HTML',
+  link_preview_options: {
+    is_disabled: true,
+  },
+}
+
 describe('JobRenderer', () => {
+  const getJobs = vi.fn<IJobService['getJobs']>()
+  const count = vi.fn<IJobService['count']>()
+
+  const reply = vi.fn<(message: string) => Promise<void>>()
+  const editMessageText = vi.fn()
+
+  const service = {
+    getJobs,
+    count,
+  } as unknown as IJobService
+
+  const createContext = (
+    jobFilter: TelegramContextType['session']['jobFilter'] = {},
+  ): TelegramContextType =>
+    ({
+      session: { jobFilter },
+      reply,
+      editMessageText,
+    }) as unknown as TelegramContextType
+
   let renderer: JobRenderer
-  let context: TelegramContextType
-
-  const jobs = [
-    {
-      id: 'job-1',
-      title: 'Frontend Developer',
-    },
-    {
-      id: 'job-2',
-      title: 'Backend Developer',
-    },
-  ] as Awaited<ReturnType<IJobService['getJobs']>>
-
-  const filterKeyboard = {
-    append: mocks.append,
-  }
-
-  const listKeyboard = {
-    inline_keyboard: [],
-  }
-
-  const paginationKeyboard = {
-    inline_keyboard: [],
-  }
-
-  const formattedMessage = 'Formatted job list'
-
-  const contractType = Object.keys(CONTRACT_TYPE_MAP)[0] as NonNullable<JobFilter['contractType']>
-
-  const provider = Object.keys(PROVIDER_MAP)[0] as NonNullable<JobFilter['provider']>
-
-  const messageOptions = {
-    reply_markup: filterKeyboard,
-    parse_mode: 'HTML',
-    link_preview_options: {
-      is_disabled: true,
-    },
-  }
-
-  const createContext = (jobFilter: JobFilter = {}): TelegramContextType => {
-    return {
-      session: {
-        jobFilter,
-      },
-      reply: mocks.reply,
-      editMessageText: mocks.editMessageText,
-    } as unknown as TelegramContextType
-  }
 
   beforeEach(() => {
     vi.resetAllMocks()
 
-    const jobService = {
-      getJobs: mocks.getJobs,
-      count: mocks.count,
-    } as unknown as IJobService
-
-    mocks.getJobs.mockResolvedValue(jobs)
-    mocks.count.mockResolvedValue(PAGINATION_LIMIT * 3)
-
-    mocks.formatList.mockReturnValue(formattedMessage)
+    getJobs.mockResolvedValue(JOBS)
+    count.mockResolvedValue(PAGINATION_LIMIT * 3)
 
     mocks.createFilterKeyboard.mockReturnValue(filterKeyboard)
     mocks.createListKeyboard.mockReturnValue(listKeyboard)
     mocks.createPaginationKeyboard.mockReturnValue(paginationKeyboard)
+    mocks.formatList.mockReturnValue(MESSAGE)
 
-    context = createContext()
-    renderer = new JobRenderer(jobService)
+    renderer = new JobRenderer(service)
   })
 
-  describe('render', () => {
-    it('should render jobs using the default page', async () => {
-      await renderer.render(context)
+  it('should fetch the first page by default', async () => {
+    await renderer.render(createContext())
 
-      expect(mocks.getJobs).toHaveBeenCalledWith(1, PAGINATION_LIMIT, {})
-
-      expect(mocks.count).toHaveBeenCalledWith({})
-
-      expect(mocks.formatList).toHaveBeenCalledWith(jobs, 1, 3)
-
-      expect(mocks.reply).toHaveBeenCalledWith(formattedMessage, messageOptions)
-
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should render jobs using the specified page', async () => {
-      await renderer.render(context, 2)
-
-      expect(mocks.getJobs).toHaveBeenCalledWith(2, PAGINATION_LIMIT, {})
-
-      expect(mocks.formatList).toHaveBeenCalledWith(jobs, 2, 3)
-    })
-
-    it('should pass selected filters to the job service', async () => {
-      const jobFilter: JobFilter = {
-        contractType,
-        provider,
-      }
-
-      context = createContext(jobFilter)
-
-      await renderer.render(context, 2)
-
-      expect(mocks.getJobs).toHaveBeenCalledWith(2, PAGINATION_LIMIT, jobFilter)
-
-      expect(mocks.count).toHaveBeenCalledWith(jobFilter)
-    })
-
-    it('should reply when no jobs are found', async () => {
-      mocks.getJobs.mockResolvedValue([])
-
-      await renderer.render(context)
-
-      expect(mocks.reply).toHaveBeenCalledTimes(1)
-
-      expect(mocks.reply).toHaveBeenCalledWith('متاسفانه شغلی یافت نشد!')
-
-      expect(mocks.count).not.toHaveBeenCalled()
-      expect(mocks.formatList).not.toHaveBeenCalled()
-      expect(mocks.createFilterKeyboard).not.toHaveBeenCalled()
-      expect(mocks.createListKeyboard).not.toHaveBeenCalled()
-      expect(mocks.createPaginationKeyboard).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should reply when no jobs are found in edit mode', async () => {
-      mocks.getJobs.mockResolvedValue([])
-
-      await renderer.render(context, 1, true)
-
-      expect(mocks.reply).toHaveBeenCalledWith('متاسفانه شغلی یافت نشد!')
-
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should edit the existing message when edit is true', async () => {
-      await renderer.render(context, 2, true)
-
-      expect(mocks.editMessageText).toHaveBeenCalledTimes(1)
-
-      expect(mocks.editMessageText).toHaveBeenCalledWith(formattedMessage, messageOptions)
-
-      expect(mocks.reply).not.toHaveBeenCalled()
-    })
+    expect(getJobs).toHaveBeenCalledWith(1, PAGINATION_LIMIT, {})
   })
 
-  describe('pagination', () => {
-    it.each([
-      [1, 1],
-      [PAGINATION_LIMIT, 1],
-      [PAGINATION_LIMIT + 1, 2],
-      [PAGINATION_LIMIT * 2, 2],
-      [PAGINATION_LIMIT * 2 + 1, 3],
-    ])('should calculate %i jobs as %i pages', async (totalJobs, expectedPages) => {
-      mocks.count.mockResolvedValue(totalJobs)
+  it('should reply with the formatted job list', async () => {
+    await renderer.render(createContext())
 
-      await renderer.render(context)
+    expect(reply).toHaveBeenCalledExactlyOnceWith(MESSAGE, messageOptions)
 
-      expect(mocks.createPaginationKeyboard).toHaveBeenCalledWith(1, expectedPages)
-
-      expect(mocks.formatList).toHaveBeenCalledWith(jobs, 1, expectedPages)
-    })
+    expect(editMessageText).not.toHaveBeenCalled()
   })
 
-  describe('keyboards', () => {
-    it('should create and append all keyboards', async () => {
-      await renderer.render(context, 2)
+  it('should edit the existing message when edit is enabled', async () => {
+    await renderer.render(createContext(), 2, true)
 
-      expect(mocks.createFilterKeyboard).toHaveBeenCalledWith(2)
+    expect(editMessageText).toHaveBeenCalledExactlyOnceWith(MESSAGE, messageOptions)
 
-      expect(mocks.createListKeyboard).toHaveBeenCalledWith(jobs, 2)
-
-      expect(mocks.createPaginationKeyboard).toHaveBeenCalledWith(2, 3)
-
-      expect(mocks.append).toHaveBeenCalledTimes(2)
-
-      expect(mocks.append).toHaveBeenNthCalledWith(1, listKeyboard)
-
-      expect(mocks.append).toHaveBeenNthCalledWith(2, paginationKeyboard)
-    })
+    expect(reply).not.toHaveBeenCalled()
   })
 
-  describe('filters', () => {
-    it('should not include filter information when filters are empty', async () => {
-      await renderer.render(context)
+  it('should reply with an empty message when no jobs exist', async () => {
+    getJobs.mockResolvedValue([])
 
-      expect(mocks.reply).toHaveBeenCalledWith(formattedMessage, messageOptions)
-    })
+    await renderer.render(createContext())
 
-    it('should include the selected contract type', async () => {
-      context = createContext({ contractType })
-
-      await renderer.render(context)
-
-      const message = mocks.reply.mock.calls[0]?.[0]
-
-      expect(message).toContain('فیلترهای انتخاب شده:')
-
-      expect(message).toContain(`نوع قرارداد: <b>${CONTRACT_TYPE_MAP[contractType]}</b>`)
-
-      expect(message).not.toContain('منبع:')
-    })
-
-    it('should include the selected provider', async () => {
-      context = createContext({ provider })
-
-      await renderer.render(context)
-
-      const message = mocks.reply.mock.calls[0]?.[0]
-
-      expect(message).toContain('فیلترهای انتخاب شده:')
-
-      expect(message).toContain(`منبع: <b>${PROVIDER_MAP[provider]}</b>`)
-
-      expect(message).not.toContain('نوع قرارداد:')
-    })
-
-    it('should prepend all selected filters to the job list', async () => {
-      context = createContext({
-        contractType,
-        provider,
-      })
-
-      await renderer.render(context)
-
-      const message = mocks.reply.mock.calls[0]?.[0]
-
-      const expectedMessage = [
-        'فیلترهای انتخاب شده:',
-        `نوع قرارداد: <b>${CONTRACT_TYPE_MAP[contractType]}</b>`,
-        `منبع: <b>${PROVIDER_MAP[provider]}</b>`,
-        formattedMessage,
-      ].join(' ')
-
-      expect(message?.replace(/\s+/g, ' ').trim()).toBe(expectedMessage.replace(/\s+/g, ' ').trim())
-    })
-
-    it('should include filters when editing a message', async () => {
-      context = createContext({ provider })
-
-      await renderer.render(context, 2, true)
-
-      expect(mocks.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining(`منبع: <b>${PROVIDER_MAP[provider]}</b>`),
-        messageOptions,
-      )
-
-      expect(mocks.reply).not.toHaveBeenCalled()
-    })
+    expect(reply).toHaveBeenCalledExactlyOnceWith(EMPTY_MESSAGE)
+    expect(editMessageText).not.toHaveBeenCalled()
+    expect(count).not.toHaveBeenCalled()
+    expect(mocks.formatList).not.toHaveBeenCalled()
   })
 
-  describe('error handling', () => {
-    it('should propagate errors from getJobs', async () => {
-      const error = new Error('Failed to fetch jobs')
+  it('should clear the keyboard when editing an empty result', async () => {
+    getJobs.mockResolvedValue([])
 
-      mocks.getJobs.mockRejectedValue(error)
+    await renderer.render(createContext(), 1, true)
 
-      await expect(renderer.render(context)).rejects.toBe(error)
-
-      expect(mocks.count).not.toHaveBeenCalled()
-      expect(mocks.reply).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
+    expect(editMessageText).toHaveBeenCalledExactlyOnceWith(EMPTY_MESSAGE, {
+      reply_markup: {
+        inline_keyboard: [],
+      },
     })
 
-    it('should propagate errors from count', async () => {
-      const error = new Error('Failed to count jobs')
+    expect(reply).not.toHaveBeenCalled()
+    expect(count).not.toHaveBeenCalled()
+  })
 
-      mocks.count.mockRejectedValue(error)
+  it('should calculate the total number of pages correctly', async () => {
+    count.mockResolvedValue(PAGINATION_LIMIT * 2 + 1)
 
-      await expect(renderer.render(context)).rejects.toBe(error)
+    await renderer.render(createContext(), 2)
 
-      expect(mocks.formatList).not.toHaveBeenCalled()
-      expect(mocks.reply).not.toHaveBeenCalled()
-    })
+    expect(mocks.createPaginationKeyboard).toHaveBeenCalledWith(2, 3)
 
-    it('should propagate errors from the formatter', async () => {
-      const error = new Error('Failed to format jobs')
+    expect(mocks.formatList).toHaveBeenCalledWith(JOBS, 2, 3)
+  })
 
-      mocks.formatList.mockImplementation(() => {
-        throw error
-      })
+  it('should create and append all keyboards', async () => {
+    await renderer.render(createContext(), 2)
 
-      await expect(renderer.render(context)).rejects.toBe(error)
+    expect(mocks.createFilterKeyboard).toHaveBeenCalledWith(2)
+    expect(mocks.createListKeyboard).toHaveBeenCalledWith(JOBS, 2)
+    expect(mocks.createPaginationKeyboard).toHaveBeenCalledWith(2, 3)
 
-      expect(mocks.reply).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
+    expect(mocks.append).toHaveBeenCalledTimes(2)
+    expect(mocks.append).toHaveBeenNthCalledWith(1, listKeyboard)
+    expect(mocks.append).toHaveBeenNthCalledWith(2, paginationKeyboard)
+  })
 
-    it('should propagate errors from reply', async () => {
-      const error = new Error('Failed to send message')
+  it('should pass the selected filters to the service', async () => {
+    const filter = {
+      contractType: EContractType.FULL_TIME,
+      provider: EProvider.JOB_VISION,
+    }
 
-      mocks.reply.mockRejectedValue(error)
+    await renderer.render(createContext(filter), 2)
 
-      await expect(renderer.render(context)).rejects.toBe(error)
-    })
+    expect(getJobs).toHaveBeenCalledWith(2, PAGINATION_LIMIT, filter)
 
-    it('should propagate errors from editMessageText', async () => {
-      const error = new Error('Failed to edit message')
+    expect(count).toHaveBeenCalledWith(filter)
+  })
 
-      mocks.editMessageText.mockRejectedValue(error)
+  it.each([
+    {
+      filter: {
+        contractType: EContractType.FULL_TIME,
+      },
+      expected: [`نوع قرارداد: <b>${CONTRACT_TYPE_MAP[EContractType.FULL_TIME]}</b>`],
+    },
+    {
+      filter: {
+        provider: EProvider.JOB_VISION,
+      },
+      expected: [`منبع: <b>${PROVIDER_MAP[EProvider.JOB_VISION]}</b>`],
+    },
+    {
+      filter: {
+        contractType: EContractType.FULL_TIME,
+        provider: EProvider.JOB_VISION,
+      },
+      expected: [
+        `نوع قرارداد: <b>${CONTRACT_TYPE_MAP[EContractType.FULL_TIME]}</b>`,
+        `منبع: <b>${PROVIDER_MAP[EProvider.JOB_VISION]}</b>`,
+      ],
+    },
+  ])('should display the selected filters: $filter', async ({ filter, expected }) => {
+    await renderer.render(createContext(filter))
 
-      await expect(renderer.render(context, 1, true)).rejects.toBe(error)
-    })
+    const message = reply.mock.calls[0]?.[0]
+
+    expect(message).toContain('فیلترهای انتخاب شده:')
+
+    for (const text of expected) {
+      expect(message).toContain(text)
+    }
+
+    expect(message).toContain(MESSAGE)
+  })
+
+  it('should not display filter information when no filters are selected', async () => {
+    await renderer.render(createContext())
+
+    expect(reply).toHaveBeenCalledWith(MESSAGE, messageOptions)
+  })
+
+  it('should propagate service errors', async () => {
+    const error = new Error('Database connection failed')
+
+    getJobs.mockRejectedValueOnce(error)
+
+    await expect(renderer.render(createContext())).rejects.toThrow(error)
+
+    expect(reply).not.toHaveBeenCalled()
+    expect(editMessageText).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IJobService } from '../services'
+import type { IJobService, IJobVerificationService } from '../services'
 
 import { TelegramBot } from './telegram.bootstrap'
 
@@ -46,7 +46,8 @@ const {
 
     startHandlerRegisterMock: vi.fn<(bot: unknown) => void>(),
 
-    jobHandlerConstructorMock: vi.fn<(jobService: unknown, jobRenderer: unknown) => void>(),
+    jobHandlerConstructorMock:
+      vi.fn<(jobService: unknown, jobRenderer: unknown, verificationService: unknown) => void>(),
 
     jobHandlerRegisterMock: vi.fn<(bot: unknown) => void>(),
 
@@ -86,8 +87,8 @@ vi.mock('./handlers', () => ({
   },
 
   JobHandler: class {
-    constructor(jobService: unknown, jobRenderer: unknown) {
-      jobHandlerConstructorMock(jobService, jobRenderer)
+    constructor(jobService: unknown, jobRenderer: unknown, verificationService: unknown) {
+      jobHandlerConstructorMock(jobService, jobRenderer, verificationService)
     }
 
     register(bot: unknown): void {
@@ -108,6 +109,7 @@ vi.mock('./handlers', () => ({
 
 describe('TelegramBot', () => {
   const jobServiceMock = {} as IJobService
+  const verificationServiceMock = {} as IJobVerificationService
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -120,14 +122,14 @@ describe('TelegramBot', () => {
   })
 
   it('creates bot with provided token', () => {
-    new TelegramBot('test-token', jobServiceMock)
+    new TelegramBot('test-token', jobServiceMock, verificationServiceMock)
 
     expect(botConstructorMock).toHaveBeenCalledOnce()
     expect(botConstructorMock).toHaveBeenCalledWith('test-token')
   })
 
   it('registers session middleware with empty job filter', () => {
-    new TelegramBot('test-token', jobServiceMock)
+    new TelegramBot('test-token', jobServiceMock, verificationServiceMock)
 
     expect(sessionMock).toHaveBeenCalledOnce()
     expect(botUseMock).toHaveBeenCalledOnce()
@@ -140,7 +142,7 @@ describe('TelegramBot', () => {
   })
 
   it('registers all Telegram handlers', () => {
-    new TelegramBot('test-token', jobServiceMock)
+    new TelegramBot('test-token', jobServiceMock, verificationServiceMock)
 
     expect(startHandlerRegisterMock).toHaveBeenCalledWith(botInstance)
 
@@ -150,7 +152,7 @@ describe('TelegramBot', () => {
   })
 
   it('injects dependencies into renderer and handlers', () => {
-    new TelegramBot('test-token', jobServiceMock)
+    new TelegramBot('test-token', jobServiceMock, verificationServiceMock)
 
     expect(jobRendererConstructorMock).toHaveBeenCalledWith(jobServiceMock)
 
@@ -166,7 +168,7 @@ describe('TelegramBot', () => {
       })
     })
 
-    const telegramBot = new TelegramBot('test-token', jobServiceMock)
+    const telegramBot = new TelegramBot('test-token', jobServiceMock, verificationServiceMock)
 
     await telegramBot.start()
 

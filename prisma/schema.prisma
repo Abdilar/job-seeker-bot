@@ -54,6 +54,12 @@ enum EGender {
   WOMAN
 }
 
+enum EJobStatus {
+  ACTIVE
+  EXPIRED
+  REMOVED
+}
+
 model Job {
   id           String     @id @default(cuid())
   title        String
@@ -61,13 +67,16 @@ model Job {
   contractType String
   postedAt     DateTime?
   provider     EProvider
+  status       EJobStatus @default(ACTIVE)
   companyId    String
   company      Company    @relation(fields: [companyId], references: [id])
   locationId   String
-  location     Location   @relation(fields: [locationId], references: [id])
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  location     Location    @relation(fields: [locationId], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
   detail       JobDetail?
+
+  @@index([status, postedAt])
 }
 
 model Company {
@@ -140,3 +149,4 @@ model Salary {
   detailId String    @unique
   detail   JobDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
 }
+

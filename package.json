@@ -1,6 +1,6 @@
 {
   "name": "job-seeker-telegram-bot",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "main": "index.js",
   "scripts": {
     "crawl:job-summary": "npx tsc && node dist/crawler-job.bootstrap.js --job-mode=summary --provider=job_in_ja",
@@ -8,6 +8,7 @@
     "crawl:manual": "npx tsc && node dist/crawler-manual.bootstrap.js --job-mode=summary --crawl-mode=full --providers=job_in_ja,job_vision",
     "crawl:incremental": "npx tsc && node dist/crawler-incremental.bootstrap.js",
     "build": "npx tsc",
+    "build:db": "npx prisma migrate deploy && npx prisma generate",
     "start:bot": "node dist/bot.bootstrap.js",
     "start:crawler": "node dist/crawler-incremental.bootstrap.js",
     "typecheck": "npx tsc --noEmit",

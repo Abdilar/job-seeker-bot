@@ -1,5 +1,6 @@
 import {
   EContractType,
+  EJobStatus,
   EEducationLevel,
   EGender,
   EProvider,
@@ -12,6 +13,12 @@ export const PAGINATION_LIMIT = 15
 export const CONTRACT_TYPE_MAP = {
   [EContractType.FULL_TIME]: 'تمام وقت',
   [EContractType.PART_TIME]: 'پاره وقت',
+}
+
+export const JOB_STATUS_MAP = {
+  [EJobStatus.ACTIVE]: '',
+  [EJobStatus.EXPIRED]: '⛔ این آگهی منقضی شده است.',
+  [EJobStatus.REMOVED]: '⛔ این آگهی از منبع حذف شده است.',
 }
 
 export const VISA_SPONSORSHIP_MAP = {

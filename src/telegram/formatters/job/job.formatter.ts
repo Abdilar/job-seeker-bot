@@ -2,6 +2,7 @@ import type { IJob } from '../../../types'
 import { toJalali } from '../../../utilities'
 import {
   CONTRACT_TYPE_MAP,
+  JOB_STATUS_MAP,
   EDUCATION_MAP,
   GENDER_MAP,
   PAGINATION_LIMIT,
@@ -29,6 +30,8 @@ ${CONTRACT_TYPE_MAP[job.contractType]} | ${PROVIDER_MAP[job.provider]} | ${toJal
   }
 
   formatDetail(job: IJob): string {
+    const statusMessage = JOB_STATUS_MAP[job.status] ?? ''
+
     return (
       `
 <b>${job.title}</b>
@@ -63,6 +66,7 @@ ${job.detail?.description}
         '📄 نوع قرارداد',
         job.contractType ? CONTRACT_TYPE_MAP[job.contractType] : undefined,
       ) +
+      this.getJobDetailAttribute('\n📣 توجه', statusMessage) +
       this.getJobDetailAttribute('\n\n📅 تاریخ انتشار', toJalali(job.postedAt ?? new Date())) +
       this.getJobDetailAttribute('🌐 منبع', PROVIDER_MAP[job.provider])
     )

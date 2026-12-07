@@ -1,10 +1,11 @@
-import { Bot } from 'grammy'
-import { IJobHandler } from './job.model'
-import { IJobService } from '../../../services'
+import type { Bot } from 'grammy'
+import type { IJobHandler } from './job.model'
+import type { IJobService, IJobVerificationService } from '../../../services'
+import type { IJob } from '../../../types'
 import { JobFormatter } from '../../formatters'
-import { TelegramContextType } from '../../telegram.model'
+import type { TelegramContextType } from '../../telegram.model'
 import { JobDetailsKeyboard } from '../../keyboards'
-import { IJobRenderer } from '../../renders'
+import type { IJobRenderer } from '../../renders'
 
 export class JobHandler implements IJobHandler {
   private readonly detailsKeyboard = new JobDetailsKeyboard()
@@ -13,6 +14,7 @@ export class JobHandler implements IJobHandler {
   constructor(
     private readonly jobService: IJobService,
     private readonly jobRenderer: IJobRenderer,
+    private readonly verificationService: IJobVerificationService,
   ) {}
 
   register(bot: Bot<TelegramContextType>): void {
@@ -40,10 +42,30 @@ export class JobHandler implements IJobHandler {
       return
     }
 
+    await context.answerCallbackQuery()
+    await this.showDetails(context, job, page)
+
+    // Verify after showing the detail so a slow source cannot block the update loop.
+    // shortcut: a late status change can overwrite the list if the user already navigated back; add per-message tracking if that becomes common.
+    void this.verificationService
+      .verify(job)
+      .then((verifiedJob) => {
+        if (verifiedJob.status === job.status) {
+          return
+        }
+
+        return this.showDetails(context, verifiedJob, page)
+      })
+      .catch((error) => {
+        // eslint-disable-next-line no-console
+        console.error('Job verification failed:', error)
+      })
+  }
+
+  private async showDetails(context: TelegramContextType, job: IJob, page: number): Promise<void> {
     const message = this.jobFormatter.formatDetail(job)
     const keyboard = this.detailsKeyboard.create(job.url, page)
 
-    await context.answerCallbackQuery()
     await context.editMessageText(message, {
       parse_mode: 'HTML',
       reply_markup: keyboard,

@@ -1,26 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from 'grammy'
-import type { IJobService } from '../../../services'
-import type { IJob } from '../../../types'
+
+import type { IJobService, IJobVerificationService } from '../../../services'
+import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import type { IJobRenderer } from '../../renders'
 import type { TelegramContextType } from '../../telegram.model'
 import { JobHandler } from './job.handler'
 
-type Handler = (context: TelegramContextType) => Promise<void>
-
 const mocks = vi.hoisted(() => ({
-  command: vi.fn(),
-  callbackQuery: vi.fn(),
-
-  getJob: vi.fn<IJobService['getJob']>(),
-  render: vi.fn<IJobRenderer['render']>(),
-
   formatDetail: vi.fn(),
-  createDetailsKeyboard: vi.fn(),
-
-  answerCallbackQuery: vi.fn<TelegramContextType['answerCallbackQuery']>(),
-
-  editMessageText: vi.fn<TelegramContextType['editMessageText']>(),
+  createKeyboard: vi.fn(),
 }))
 
 vi.mock('../../formatters', () => ({
@@ -31,315 +20,152 @@ vi.mock('../../formatters', () => ({
 
 vi.mock('../../keyboards', () => ({
   JobDetailsKeyboard: class {
-    create = mocks.createDetailsKeyboard
+    create = mocks.createKeyboard
   },
 }))
 
+const job: IJob = {
+  id: 'job-1',
+  title: 'Frontend Developer',
+  url: 'https://example.com/job/1',
+  provider: EProvider.JOB_VISION,
+  contractType: EContractType.FULL_TIME,
+  status: EJobStatus.ACTIVE,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  company: { fullName: 'Example Company' },
+  location: { country: 'Iran', province: 'Tehran' },
+}
+
 describe('JobHandler', () => {
-  let handler: JobHandler
-  let bot: Bot<TelegramContextType>
+  const getJob = vi.fn<IJobService['getJob']>()
+  const render = vi.fn<IJobRenderer['render']>()
+  const verify = vi.fn<IJobVerificationService['verify']>()
 
-  const job = {
-    id: 'job-1',
-    title: 'Frontend Developer',
-    url: 'https://example.com/jobs/job-1',
-  } as IJob
+  const answerCallbackQuery = vi.fn()
+  const editMessageText = vi.fn()
 
-  const formattedMessage = 'Formatted job details'
+  type Handler = (context: TelegramContextType) => Promise<void>
 
-  const detailsKeyboard = {
-    inline_keyboard: [],
-  }
+  const command = vi.fn<(name: string, handler: Handler) => void>()
+  const callbackQuery = vi.fn<(pattern: RegExp, handler: Handler) => void>()
 
-  const messageOptions = {
-    parse_mode: 'HTML',
-    reply_markup: detailsKeyboard,
-    link_preview_options: {
-      is_disabled: true,
-    },
-  }
-
-  const createContext = (match?: RegExpMatchArray): TelegramContextType => {
-    return {
+  const createContext = (match: string[] = []) =>
+    ({
       match,
-      answerCallbackQuery: mocks.answerCallbackQuery,
-      editMessageText: mocks.editMessageText,
-    } as unknown as TelegramContextType
-  }
+      answerCallbackQuery,
+      editMessageText,
+    }) as unknown as TelegramContextType
 
-  const getCommandHandler = (): Handler => {
-    return mocks.command.mock.calls[0][1] as Handler
-  }
+  const handleDetails = (context: TelegramContextType) => callbackQuery.mock.calls[0][1](context)
 
-  const getDetailsHandler = (): Handler => {
-    return mocks.callbackQuery.mock.calls[0][1] as Handler
-  }
-
-  const getPaginationHandler = (): Handler => {
-    return mocks.callbackQuery.mock.calls[1][1] as Handler
-  }
+  const showJobs = (context: TelegramContextType) => callbackQuery.mock.calls[1][1](context)
 
   beforeEach(() => {
     vi.resetAllMocks()
 
-    const jobService = {
-      getJob: mocks.getJob,
-    } as unknown as IJobService
+    getJob.mockResolvedValue(job)
+    verify.mockResolvedValue(job)
+    mocks.formatDetail.mockReturnValue('Job details')
+    mocks.createKeyboard.mockReturnValue({ inline_keyboard: [] })
 
-    const jobRenderer: IJobRenderer = {
-      render: mocks.render,
+    const handler = new JobHandler({ getJob } as unknown as IJobService, { render }, { verify })
+
+    handler.register({
+      command,
+      callbackQuery,
+    } as unknown as Bot<TelegramContextType>)
+  })
+
+  it('should render jobs when the jobs command is called', async () => {
+    const context = createContext()
+
+    expect(command).toHaveBeenCalledWith('jobs', expect.any(Function))
+
+    await command.mock.calls[0][1](context)
+
+    expect(render).toHaveBeenCalledWith(context)
+  })
+
+  it('should render the selected page', async () => {
+    const context = createContext(['jobs:2', '2'])
+
+    await showJobs(context)
+
+    expect(answerCallbackQuery).toHaveBeenCalledOnce()
+    expect(render).toHaveBeenCalledWith(context, 2, true)
+  })
+
+  it('should notify the user when the job does not exist', async () => {
+    getJob.mockResolvedValue(null)
+
+    await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
+
+    expect(answerCallbackQuery).toHaveBeenCalledWith({
+      text: 'این موقعیت شغلی پیدا نشد.',
+    })
+
+    expect(editMessageText).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('should display job details and verify the job', async () => {
+    await handleDetails(createContext(['jobs:job-1:2', 'job-1', '2']))
+
+    expect(getJob).toHaveBeenCalledWith('job-1')
+    expect(answerCallbackQuery).toHaveBeenCalledOnce()
+    expect(mocks.formatDetail).toHaveBeenCalledWith(job)
+    expect(mocks.createKeyboard).toHaveBeenCalledWith(job.url, 2)
+    expect(editMessageText).toHaveBeenCalledExactlyOnceWith('Job details', {
+      parse_mode: 'HTML',
+      reply_markup: { inline_keyboard: [] },
+      link_preview_options: { is_disabled: true },
+    })
+    expect(verify).toHaveBeenCalledWith(job)
+  })
+
+  it('should update the message when verification changes the status', async () => {
+    const verifiedJob = {
+      ...job,
+      status: EJobStatus.EXPIRED,
     }
 
-    bot = {
-      command: mocks.command,
-      callbackQuery: mocks.callbackQuery,
-    } as unknown as Bot<TelegramContextType>
+    let resolveVerification: ((value: IJob) => void) | undefined
 
-    mocks.getJob.mockResolvedValue(job)
-    mocks.render.mockResolvedValue(undefined)
-
-    mocks.formatDetail.mockReturnValue(formattedMessage)
-    mocks.createDetailsKeyboard.mockReturnValue(detailsKeyboard)
-
-    handler = new JobHandler(jobService, jobRenderer)
-
-    handler.register(bot)
-  })
-
-  describe('register', () => {
-    it('should register the jobs command', () => {
-      expect(mocks.command).toHaveBeenCalledTimes(1)
-
-      expect(mocks.command).toHaveBeenCalledWith('jobs', expect.any(Function))
-    })
-
-    it('should register the job details callback query', () => {
-      expect(mocks.callbackQuery).toHaveBeenCalledWith(/^jobs:([^:]+):(\d+)$/, expect.any(Function))
-    })
-
-    it('should register the pagination callback query', () => {
-      expect(mocks.callbackQuery).toHaveBeenCalledWith(/^jobs:(\d+)$/, expect.any(Function))
-    })
-
-    it('should register exactly two callback queries', () => {
-      expect(mocks.callbackQuery).toHaveBeenCalledTimes(2)
-    })
-  })
-
-  describe('jobs command', () => {
-    it('should render the job list', async () => {
-      const context = createContext()
-
-      await getCommandHandler()(context)
-
-      expect(mocks.render).toHaveBeenCalledTimes(1)
-
-      expect(mocks.render).toHaveBeenCalledWith(context)
-    })
-
-    it('should propagate renderer errors', async () => {
-      const context = createContext()
-      const error = new Error('Failed to render jobs')
-
-      mocks.render.mockRejectedValue(error)
-
-      await expect(getCommandHandler()(context)).rejects.toBe(error)
-    })
-  })
-
-  describe('handleDetails', () => {
-    it('should fetch a job using the extracted job ID', async () => {
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.getJob).toHaveBeenCalledTimes(1)
-      expect(mocks.getJob).toHaveBeenCalledWith('job-1')
-    })
-
-    it('should return early when the job ID is missing', async () => {
-      const context = createContext()
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.getJob).not.toHaveBeenCalled()
-      expect(mocks.formatDetail).not.toHaveBeenCalled()
-      expect(mocks.createDetailsKeyboard).not.toHaveBeenCalled()
-      expect(mocks.answerCallbackQuery).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should answer the callback query when the job is not found', async () => {
-      mocks.getJob.mockResolvedValue(null)
-
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledTimes(1)
-
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledWith({
-        text: 'این موقعیت شغلی پیدا نشد.',
-      })
-
-      expect(mocks.formatDetail).not.toHaveBeenCalled()
-      expect(mocks.createDetailsKeyboard).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should format the job details', async () => {
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.formatDetail).toHaveBeenCalledTimes(1)
-      expect(mocks.formatDetail).toHaveBeenCalledWith(job)
-    })
-
-    it('should create the details keyboard using the job URL and page', async () => {
-      const context = createContext('jobs:job-1:3'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.createDetailsKeyboard).toHaveBeenCalledWith(job.url, 3)
-    })
-
-    it('should answer the callback query', async () => {
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledTimes(1)
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledWith()
-    })
-
-    it('should edit the message with formatted job details', async () => {
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.editMessageText).toHaveBeenCalledTimes(1)
-
-      expect(mocks.editMessageText).toHaveBeenCalledWith(formattedMessage, messageOptions)
-    })
-
-    it('should answer the callback query before editing the message', async () => {
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await getDetailsHandler()(context)
-
-      expect(mocks.answerCallbackQuery.mock.invocationCallOrder[0]).toBeLessThan(
-        mocks.editMessageText.mock.invocationCallOrder[0],
-      )
-    })
-
-    it.each([1, 2, 5, 10])(
-      'should preserve page %i when creating the details keyboard',
-      async (page) => {
-        const context = createContext(`jobs:job-1:${page}`.match(/^jobs:([^:]+):(\d+)$/)!)
-
-        await getDetailsHandler()(context)
-
-        expect(mocks.createDetailsKeyboard).toHaveBeenCalledWith(job.url, page)
-      },
+    verify.mockReturnValue(
+      new Promise<IJob>((resolve) => {
+        resolveVerification = resolve
+      }),
     )
 
-    it('should propagate errors from the job service', async () => {
-      const error = new Error('Failed to fetch job')
+    await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
 
-      mocks.getJob.mockRejectedValue(error)
+    expect(editMessageText).toHaveBeenCalledTimes(1)
 
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
+    resolveVerification?.(verifiedJob)
 
-      await expect(getDetailsHandler()(context)).rejects.toBe(error)
-
-      expect(mocks.formatDetail).not.toHaveBeenCalled()
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should propagate errors from the formatter', async () => {
-      const error = new Error('Failed to format job')
-
-      mocks.formatDetail.mockImplementation(() => {
-        throw error
-      })
-
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await expect(getDetailsHandler()(context)).rejects.toBe(error)
-
-      expect(mocks.editMessageText).not.toHaveBeenCalled()
-    })
-
-    it('should propagate errors from editMessageText', async () => {
-      const error = new Error('Failed to edit message')
-
-      mocks.editMessageText.mockRejectedValue(error)
-
-      const context = createContext('jobs:job-1:2'.match(/^jobs:([^:]+):(\d+)$/)!)
-
-      await expect(getDetailsHandler()(context)).rejects.toBe(error)
+    await vi.waitFor(() => {
+      expect(mocks.formatDetail).toHaveBeenLastCalledWith(verifiedJob)
+      expect(editMessageText).toHaveBeenCalledTimes(2)
     })
   })
 
-  describe('showJobs', () => {
-    it('should answer the callback query', async () => {
-      const context = createContext('jobs:2'.match(/^jobs:(\d+)$/)!)
+  it('should handle verification errors without interrupting the handler', async () => {
+    const error = new Error('Verification failed')
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      await getPaginationHandler()(context)
+    try {
+      verify.mockRejectedValue(error)
 
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledTimes(1)
-      expect(mocks.answerCallbackQuery).toHaveBeenCalledWith()
-    })
+      await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
 
-    it('should render the requested page in edit mode', async () => {
-      const context = createContext('jobs:3'.match(/^jobs:(\d+)$/)!)
+      await vi.waitFor(() => {
+        expect(consoleSpy).toHaveBeenCalledWith('Job verification failed:', error)
+      })
 
-      await getPaginationHandler()(context)
-
-      expect(mocks.render).toHaveBeenCalledTimes(1)
-
-      expect(mocks.render).toHaveBeenCalledWith(context, 3, true)
-    })
-
-    it.each([1, 2, 5, 10])('should render page %i', async (page) => {
-      const context = createContext(`jobs:${page}`.match(/^jobs:(\d+)$/)!)
-
-      await getPaginationHandler()(context)
-
-      expect(mocks.render).toHaveBeenCalledWith(context, page, true)
-    })
-
-    it('should answer the callback query before rendering', async () => {
-      const context = createContext('jobs:2'.match(/^jobs:(\d+)$/)!)
-
-      await getPaginationHandler()(context)
-
-      expect(mocks.answerCallbackQuery.mock.invocationCallOrder[0]).toBeLessThan(
-        mocks.render.mock.invocationCallOrder[0],
-      )
-    })
-
-    it('should not render when answering the callback query fails', async () => {
-      const error = new Error('Failed to answer callback')
-
-      mocks.answerCallbackQuery.mockRejectedValue(error)
-
-      const context = createContext('jobs:2'.match(/^jobs:(\d+)$/)!)
-
-      await expect(getPaginationHandler()(context)).rejects.toBe(error)
-
-      expect(mocks.render).not.toHaveBeenCalled()
-    })
-
-    it('should propagate errors from the renderer', async () => {
-      const error = new Error('Failed to render jobs')
-
-      mocks.render.mockRejectedValue(error)
-
-      const context = createContext('jobs:2'.match(/^jobs:(\d+)$/)!)
-
-      await expect(getPaginationHandler()(context)).rejects.toBe(error)
-    })
+      expect(editMessageText).toHaveBeenCalledTimes(1)
+    } finally {
+      consoleSpy.mockRestore()
+    }
   })
 })

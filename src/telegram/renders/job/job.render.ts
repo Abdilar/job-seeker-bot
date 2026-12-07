@@ -18,6 +18,13 @@ export class JobRenderer implements IJobRenderer {
     const jobs = await this.jobService.getJobs(page, PAGINATION_LIMIT, context.session.jobFilter)
 
     if (!jobs.length) {
+      if (edit) {
+        await context.editMessageText('متاسفانه شغلی یافت نشد!', {
+          reply_markup: { inline_keyboard: [] },
+        })
+        return
+      }
+
       await context.reply('متاسفانه شغلی یافت نشد!')
       return
     }

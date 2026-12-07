@@ -1,15 +1,16 @@
 import type { Prisma } from '@prisma/client'
 import {
+  EJobStatus as EPrismaJobStatus,
   EProvider as EPrismaProvider,
   EGender as EPrismaGender,
   EEducationLevel as EPrismaEducationLevel,
   EWorkMode as EPrismaWorkMode,
   EVisaSponsorship as EPrismaVisaSponsorship,
 } from '@prisma/client'
-import type { IJobRepository, PrismaJobType } from './job.model'
+import type { IJobRepository, IJobVerificationUpdate, PrismaJobType } from './job.model'
 import { prisma } from '../../database/prisma'
 import type { IJob, ICrawledJob, IJobFilter, ICrawledJobDetail, EProvider } from '../../types'
-import { EProvider as EDomainProvider, EContractType } from '../../types'
+import { EJobStatus, EProvider as EDomainProvider, EContractType } from '../../types'
 import { chunk } from '../../utilities'
 
 const prismaProviderMap: Record<EDomainProvider, EPrismaProvider> = {
@@ -41,6 +42,18 @@ const domainProviderMap: Record<EPrismaProvider, EDomainProvider> = {
 const contractTypeMap: Record<string, EContractType> = {
   [EContractType.FULL_TIME]: EContractType.FULL_TIME,
   [EContractType.PART_TIME]: EContractType.PART_TIME,
+}
+
+const jobStatusToPrismaMap: Record<EJobStatus, EPrismaJobStatus> = {
+  [EJobStatus.ACTIVE]: EPrismaJobStatus.ACTIVE,
+  [EJobStatus.EXPIRED]: EPrismaJobStatus.EXPIRED,
+  [EJobStatus.REMOVED]: EPrismaJobStatus.REMOVED,
+}
+
+const prismaJobStatusToDomainMap: Record<EPrismaJobStatus, EJobStatus> = {
+  [EPrismaJobStatus.ACTIVE]: EJobStatus.ACTIVE,
+  [EPrismaJobStatus.EXPIRED]: EJobStatus.EXPIRED,
+  [EPrismaJobStatus.REMOVED]: EJobStatus.REMOVED,
 }
 
 export class JobRepository implements IJobRepository {
@@ -88,6 +101,7 @@ export class JobRepository implements IJobRepository {
       contractType: contractTypeMap[data.contractType],
       postedAt: data.postedAt ? new Date(data.postedAt) : undefined,
       provider: domainProviderMap[data.provider],
+      status: prismaJobStatusToDomainMap[data.status],
       // createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
       // updatedAt: data.updatedAt ? new Date(data.updatedAt) : undefined,
       company: {
@@ -320,6 +334,29 @@ export class JobRepository implements IJobRepository {
     return jobs.map((job) => this.convertPrismaJobToIJob(job))
   }
 
+  async expireOlderThan(cutoff: Date): Promise<number> {
+    const result = await prisma.job.updateMany({
+      where: {
+        status: EPrismaJobStatus.ACTIVE,
+        OR: [{ postedAt: { lt: cutoff } }, { postedAt: null, createdAt: { lt: cutoff } }],
+      },
+      data: {
+        status: EPrismaJobStatus.EXPIRED,
+      },
+    })
+
+    return result.count
+  }
+
+  async updateVerification(id: string, update: IJobVerificationUpdate): Promise<void> {
+    await prisma.job.update({
+      where: { id },
+      data: {
+        status: jobStatusToPrismaMap[update.status],
+      },
+    })
+  }
+
   async exists(url: string): Promise<boolean> {
     const job = await prisma.job.findUnique({
       where: { url },
@@ -338,6 +375,7 @@ export class JobRepository implements IJobRepository {
     return {
       ...(filter?.contractType && { contractType: filter.contractType }),
       ...(filter?.provider && { provider: filter.provider }),
+      status: EPrismaJobStatus.ACTIVE,
     }
   }
 }

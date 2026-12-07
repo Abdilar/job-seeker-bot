@@ -1,9 +1,20 @@
 import type { Company, Job, Location } from '@prisma/client'
-import type { EProvider, ICrawledJob, ICrawledJobDetail, IJob, IJobFilter } from '../../types'
+import type {
+  EProvider,
+  EJobStatus,
+  ICrawledJob,
+  ICrawledJobDetail,
+  IJob,
+  IJobFilter,
+} from '../../types'
 
 export type PrismaJobType = Job & {
   company: Company
   location: Location
+}
+
+export interface IJobVerificationUpdate {
+  status: EJobStatus
 }
 
 export interface IJobRepository {
@@ -17,6 +28,8 @@ export interface IJobRepository {
   findAll(): Promise<IJob[]>
   findJobsWithoutDetail(provider: EProvider, count?: number): Promise<IJob[]>
   findPaginated(page: number, limit: number, filter?: IJobFilter): Promise<IJob[]>
+  expireOlderThan(cutoff: Date): Promise<number>
+  updateVerification(id: string, update: IJobVerificationUpdate): Promise<void>
   exists(url: string): Promise<boolean>
   count(filter?: IJobFilter): Promise<number>
 }
