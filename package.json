@@ -1,6 +1,6 @@
 {
   "name": "job-seeker-telegram-bot",
-  "version": "1.7.0",
+  "version": "1.7.2",
   "main": "index.js",
   "scripts": {
     "crawl:job-summary": "npx tsc && node dist/crawler-job.bootstrap.js --job-mode=summary --provider=job_in_ja",
