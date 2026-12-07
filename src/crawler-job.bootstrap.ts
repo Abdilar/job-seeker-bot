@@ -59,8 +59,6 @@ async function crawlSummaryJob(service: JobService, eProvider: EProvider) {
       // eslint-disable-next-line no-console
       console.log(`All ${providerName} jobs saved successfully`)
     }
-    // eslint-disable-next-line no-console
-    console.log({ jobs })
   } finally {
     await provider.closeBrowser()
     // eslint-disable-next-line no-console
