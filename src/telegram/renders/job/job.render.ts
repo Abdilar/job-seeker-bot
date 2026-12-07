@@ -66,7 +66,6 @@ export class JobRenderer implements IJobRenderer {
         is_disabled: true,
       },
     }
-
     if (edit) {
       await context.editMessageText(message, messageOptions)
       return
