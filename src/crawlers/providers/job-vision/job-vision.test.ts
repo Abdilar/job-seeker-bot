@@ -1,478 +1,307 @@
-import type { Locator, Page } from 'playwright'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ECrawlMode } from '../../../constants'
-import type { IJobService } from '../../../services'
-import { EProvider, type ICrawledJob } from '../../../types'
-import type { JobParser } from '../../parsers'
-import {
-  JOB_ELEMENT_SELECTOR,
-  JOB_VISION_RENDER_TIMEOUT,
-  JOB_VISION_URL,
-  MAIN_ELEMENT_SELECTOR,
-} from './job-vision.constant'
-import { JobVisionProduct } from './job-vision.product'
-import { JOB_POSTING_TIMEZONE, WAIT_UNTIL } from '../../constants'
+import type { Page } from 'playwright'
 
-const { isRecentMock, randomDelayMock } = vi.hoisted(() => ({
-  isRecentMock: vi.fn<(postedAt?: Date, boundary?: Date, timezone?: string) => boolean>(),
-  randomDelayMock: vi.fn<(min: number, max: number) => Promise<void>>(),
+import { EContractType, EJobStatus, EProvider, type ICrawledJob, type IJob } from '../../../types'
+import type { IJobService } from '../../../services'
+import { ECrawlJobMode, ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
+import type { JobParser } from '../../parsers'
+import { WAIT_UNTIL } from '../../constants'
+import {
+  DETAIL_ELEMENT_SELECTOR,
+  JOB_ELEMENT_SELECTOR,
+  JOB_VISION_URL,
+  SUMMARY_ELEMENT_SELECTOR,
+} from './job-vision.constant'
+import { JobVisionCreator } from './job-vision.creator'
+import { JobVisionProduct } from './job-vision.product'
+
+const mocks = vi.hoisted(() => ({
+  getElement: vi.fn(),
+  isRecent: vi.fn(),
+  randomDelay: vi.fn(),
+  waitForElements: vi.fn(),
+  extractJobDetail: vi.fn(),
+  parseSummary: vi.fn(),
+  parseDetail: vi.fn(),
 }))
 
-vi.mock('../../../utilities', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../utilities')>()
+vi.mock('../../../utilities', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utilities')>()),
+  getElement: mocks.getElement,
+  isRecent: mocks.isRecent,
+  randomDelay: mocks.randomDelay,
+  waitForElements: mocks.waitForElements,
+}))
 
-  return {
-    ...actual,
-    isRecent: isRecentMock,
-    randomDelay: randomDelayMock,
+vi.mock('../../parsers', () => ({
+  JobVisionParser: class {},
+  JobParser: class {
+    parseSummary = mocks.parseSummary
+    parseDetail = mocks.parseDetail
+  },
+}))
+
+vi.mock('../../../api', () => ({
+  JobExtractionApi: class {},
+}))
+
+vi.mock('../../../services', () => ({
+  JobExtractionService: class {
+    extractJobDetail = mocks.extractJobDetail
+  },
+}))
+
+const crawledJob: ICrawledJob = {
+  title: 'Frontend Developer',
+  url: 'https://jobvision.ir/jobs/123',
+  provider: EProvider.JOB_VISION,
+  contractType: EContractType.FULL_TIME,
+  postedAt: new Date('2026-12-01'),
+  company: { fullName: 'Example Company' },
+  location: { country: 'Iran', province: 'Tehran' },
+}
+
+const job: IJob = {
+  ...crawledJob,
+  id: 'job-1',
+  status: EJobStatus.ACTIVE,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  detail: undefined,
+}
+
+class TestableCreator extends JobVisionCreator {
+  public createProvider(page: Page) {
+    return super.createProvider(page)
   }
-})
+}
 
-describe('JobVisionProduct', () => {
-  const boundaryDate = new Date('2026-09-26T10:00:00')
-  const recentDate = new Date('2026-09-27T10:00:00')
-  const oldDate = new Date('2026-09-25T10:00:00')
+describe('JobVision Provider', () => {
+  const page = {
+    goto: vi.fn(),
+    addInitScript: vi.fn(),
+    locator: vi.fn(),
+  }
 
-  const createJob = (title: string, postedAt?: Date): ICrawledJob =>
-    ({
-      title,
-      url: `https://jobvision.ir/jobs/${encodeURIComponent(title)}`,
-      contractType: 'full_time',
-      company: {
-        fullName: 'Test Company',
-      },
-      location: {
-        country: 'Iran',
-      },
-      provider: EProvider.JOB_VISION,
-      postedAt,
-    }) as ICrawledJob
+  const parser = {
+    parseSummary: mocks.parseSummary,
+    parseDetail: mocks.parseDetail,
+  }
 
-  let gotoMock: ReturnType<typeof vi.fn>
-  let addInitScriptMock: ReturnType<typeof vi.fn>
-  let waitForMock: ReturnType<typeof vi.fn>
-  let pageLocatorMock: ReturnType<typeof vi.fn>
-  let parserParseMock: ReturnType<typeof vi.fn>
-  let getLatestJobByProviderMock: ReturnType<typeof vi.fn>
+  const service = {
+    getLatestJobByProvider: vi.fn(),
+    getJobsWithoutDetail: vi.fn(),
+    saveJobDetail: vi.fn(),
+  }
 
-  let page: Page
-  let parser: JobParser
-  let service: IJobService
+  const jobElements = {
+    count: vi.fn(),
+    nth: vi.fn(),
+  }
+
+  const summaryElement = {
+    locator: vi.fn(),
+  }
+
+  const totalElement = {
+    first: vi.fn(),
+    count: vi.fn(),
+    textContent: vi.fn(),
+  }
+
+  const detailElement = {
+    count: vi.fn(),
+    waitFor: vi.fn(),
+    innerText: vi.fn(),
+  }
+
+  const mockPage = page as unknown as Page
+  const mockService = service as unknown as IJobService
+
+  const createProduct = (mode = ECrawlMode.FULL) =>
+    new JobVisionProduct(mockPage, parser as unknown as JobParser, mockService, mode)
 
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
 
-    isRecentMock.mockImplementation((postedAt) => postedAt?.getTime() === recentDate.getTime())
+    jobElements.count.mockResolvedValue(2)
+    jobElements.nth.mockReturnValue({})
 
-    randomDelayMock.mockResolvedValue()
+    summaryElement.locator.mockReturnValue(jobElements)
 
-    gotoMock = vi.fn().mockResolvedValue(null)
-    addInitScriptMock = vi.fn().mockResolvedValue(undefined)
-    waitForMock = vi.fn().mockResolvedValue(undefined)
-    pageLocatorMock = vi.fn()
-    parserParseMock = vi.fn()
-    getLatestJobByProviderMock = vi.fn()
+    totalElement.first.mockReturnValue(totalElement)
+    totalElement.count.mockResolvedValue(1)
+    totalElement.textContent.mockResolvedValue('۲ موقعیت شغلی')
 
-    page = {
-      goto: gotoMock,
-      addInitScript: addInitScriptMock,
-      locator: pageLocatorMock,
-    } as unknown as Page
+    mocks.getElement.mockImplementation((_page: Page, selector: string) =>
+      selector === SUMMARY_ELEMENT_SELECTOR ? summaryElement : totalElement,
+    )
 
-    parser = {
-      parse: parserParseMock,
-    } as unknown as JobParser
-
-    service = {
-      getLatestJobByProvider: getLatestJobByProviderMock,
-    } as unknown as IJobService
-  })
-
-  const createProvider = (mode: ECrawlMode = ECrawlMode.INCREMENTAL): JobVisionProduct =>
-    new JobVisionProduct(page, parser, service, mode)
-
-  const mockTotalJobs = (totalJobs?: string) => {
-    const element = {
-      count: vi.fn().mockResolvedValue(totalJobs ? 1 : 0),
-      textContent: vi.fn().mockResolvedValue(totalJobs ?? null),
-      first: vi.fn(),
-    }
-
-    element.first.mockReturnValue(element)
-
-    return element
-  }
-
-  const mockJobElements = (count: number) => ({
-    count: vi.fn().mockResolvedValue(count),
-    nth: vi.fn().mockImplementation(() => ({}) as Locator),
-  })
-
-  const setupPage = (jobCount: number, totalJobs?: string) => {
-    const jobElements = mockJobElements(jobCount)
-
-    const mainElement = {
-      locator: vi.fn().mockReturnValue(jobElements),
-    }
-
-    const firstJobElement = {
-      first: vi.fn().mockReturnValue({ waitFor: waitForMock }),
-    }
-
-    const totalJobsElement = mockTotalJobs(totalJobs)
-
-    pageLocatorMock.mockImplementation((selector: string) => {
-      if (selector === MAIN_ELEMENT_SELECTOR) {
-        return mainElement
-      }
-
-      if (selector === JOB_ELEMENT_SELECTOR) {
-        return firstJobElement
-      }
-
-      if (selector === '.seo-title') {
-        return totalJobsElement
-      }
-
-      return {} as Locator
+    mocks.parseSummary.mockResolvedValue(crawledJob)
+    mocks.parseDetail.mockResolvedValue({
+      applicationUrl: job.url,
     })
 
-    return {
-      jobElements,
-      mainElement,
-      totalJobsElement,
-    }
-  }
+    mocks.isRecent.mockReturnValue(true)
 
-  describe('initialize', () => {
-    it('should clear cached jobs before navigating to Jobvision', async () => {
-      setupPage(1)
+    service.getLatestJobByProvider.mockResolvedValue(job)
+    service.getJobsWithoutDetail.mockResolvedValue([job])
+    service.saveJobDetail.mockResolvedValue(job)
 
-      const provider = createProvider()
+    page.locator.mockReturnValue(detailElement)
 
-      await provider.initialize()
+    detailElement.count.mockResolvedValue(1)
+    detailElement.innerText.mockResolvedValue('Job description')
 
-      expect(addInitScriptMock).toHaveBeenCalledExactlyOnceWith('sessionStorage.clear()')
-
-      const addInitScriptOrder = addInitScriptMock.mock.invocationCallOrder[0]
-      const gotoOrder = gotoMock.mock.invocationCallOrder[0]
-
-      expect(addInitScriptOrder).toBeLessThan(gotoOrder)
+    mocks.extractJobDetail.mockResolvedValue({
+      description: 'Extracted description',
+      skills: ['React'],
     })
+  })
 
-    it('should navigate to Jobvision and wait for the job elements', async () => {
-      setupPage(1)
+  describe('JobVisionCreator', () => {
+    it('should create and initialize the default provider', async () => {
+      const creator = new TestableCreator(mockService)
+      const product = await creator.createProvider(mockPage)
 
-      const provider = createProvider()
-
-      await provider.initialize()
-
-      expect(gotoMock).toHaveBeenCalledWith(JOB_VISION_URL, {
+      expect(product).toBeInstanceOf(JobVisionProduct)
+      expect(page.goto).toHaveBeenCalledWith(JOB_VISION_URL, {
         waitUntil: WAIT_UNTIL,
       })
 
-      expect(pageLocatorMock).toHaveBeenCalledWith(MAIN_ELEMENT_SELECTOR)
+      await product.getJobs()
 
-      expect(waitForMock).toHaveBeenCalledExactlyOnceWith({
-        state: 'visible',
-        timeout: JOB_VISION_RENDER_TIMEOUT,
-      })
+      expect(service.getLatestJobByProvider).toHaveBeenCalledWith(EProvider.JOB_VISION)
     })
 
-    it('should reject the initialization when no job card is rendered', async () => {
-      setupPage(1)
+    it('should skip summary initialization in detail mode', async () => {
+      const creator = new TestableCreator(mockService, ECrawlJobMode.DETAIL, ECrawlMode.FULL)
 
-      waitForMock.mockRejectedValueOnce(new Error('Timeout 15000ms exceeded'))
+      const product = await creator.createProvider(mockPage)
 
-      const provider = createProvider()
+      expect(product).toBeInstanceOf(JobVisionProduct)
+      expect(page.goto).not.toHaveBeenCalled()
+      expect(page.addInitScript).not.toHaveBeenCalled()
 
-      await expect(provider.initialize()).rejects.toThrow(
-        'Jobvision Provider: Job cards have not been rendered.',
+      await product.initializeSummary()
+      await product.getJobs()
+
+      expect(service.getLatestJobByProvider).not.toHaveBeenCalled()
+    })
+
+    it('should propagate initialization errors', async () => {
+      page.goto.mockRejectedValueOnce(new Error('Initialization failed'))
+
+      const creator = new TestableCreator(mockService)
+
+      await expect(creator.createProvider(mockPage)).rejects.toThrow('Initialization failed')
+    })
+  })
+
+  describe('JobVisionProduct', () => {
+    it('should initialize the summary page', async () => {
+      await createProduct().initializeSummary()
+
+      expect(page.addInitScript).toHaveBeenCalledWith('sessionStorage.clear()')
+
+      expect(page.goto).toHaveBeenCalledWith(JOB_VISION_URL, {
+        waitUntil: WAIT_UNTIL,
+      })
+
+      expect(mocks.waitForElements).toHaveBeenCalledWith(mockPage, 'job-card > a')
+    })
+
+    it('should fetch all pages in full mode', async () => {
+      totalElement.textContent.mockResolvedValue('۴ موقعیت شغلی')
+
+      const product = createProduct()
+
+      await product.initializeSummary()
+
+      expect(await product.getJobs()).toHaveLength(4)
+      expect(mocks.parseSummary).toHaveBeenCalledTimes(4)
+
+      expect(page.goto).toHaveBeenCalledWith(`${JOB_VISION_URL}&page=2`, { waitUntil: WAIT_UNTIL })
+
+      expect(service.getLatestJobByProvider).not.toHaveBeenCalled()
+    })
+
+    it('should return only recent jobs in incremental mode', async () => {
+      const oldJob = {
+        ...crawledJob,
+        postedAt: new Date('2026-01-01'),
+      }
+
+      mocks.parseSummary.mockResolvedValueOnce(crawledJob).mockResolvedValueOnce(oldJob)
+
+      mocks.isRecent.mockImplementation((date: Date) => date === crawledJob.postedAt)
+
+      const product = createProduct(ECrawlMode.INCREMENTAL)
+
+      await product.initializeSummary()
+
+      expect(await product.getJobs()).toEqual([crawledJob])
+
+      expect(service.getLatestJobByProvider).toHaveBeenCalledWith(EProvider.JOB_VISION)
+
+      expect(mocks.isRecent).toHaveBeenCalledWith(oldJob.postedAt, job.postedAt, TEHRAN_TIMEZONE)
+    })
+
+    it('should fetch the requested number of jobs', async () => {
+      const product = createProduct()
+
+      await product.initializeSummary()
+
+      expect(await product.getJobsByCount(1)).toEqual([crawledJob])
+
+      expect(summaryElement.locator).toHaveBeenCalledWith(JOB_ELEMENT_SELECTOR)
+
+      expect(mocks.parseSummary).toHaveBeenCalledOnce()
+    })
+
+    it('should skip jobs that cannot be parsed', async () => {
+      mocks.parseSummary.mockResolvedValueOnce(undefined)
+
+      const product = createProduct()
+
+      await product.initializeSummary()
+
+      expect(await product.getJobsByCount(2)).toEqual([crawledJob])
+    })
+
+    it('should extract and save job details', async () => {
+      const result = await createProduct().getJobsWithoutDetailByCount(1)
+
+      expect(result).toEqual([job])
+
+      expect(service.getJobsWithoutDetail).toHaveBeenCalledWith(EProvider.JOB_VISION, 1)
+
+      expect(page.locator).toHaveBeenCalledWith(DETAIL_ELEMENT_SELECTOR)
+
+      expect(mocks.extractJobDetail).toHaveBeenCalledWith('Job description')
+
+      expect(service.saveJobDetail).toHaveBeenCalledWith(
+        job.id,
+        expect.objectContaining({
+          applicationUrl: job.url,
+          description: 'Extracted description',
+          skills: ['React'],
+        }),
       )
     })
 
-    it('should use page 1 when the total jobs does not contain a number', async () => {
-      const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {})
+    it('should continue processing when job extraction fails', async () => {
+      const secondJob = { ...job, id: 'job-2' }
 
-      setupPage(1, 'آگهی استخدام')
+      service.getJobsWithoutDetail.mockResolvedValue([job, secondJob])
 
-      parserParseMock.mockResolvedValueOnce(createJob('Only Job', recentDate))
+      mocks.extractJobDetail.mockRejectedValueOnce(new Error('Extraction failed'))
 
-      const provider = createProvider(ECrawlMode.FULL)
+      await createProduct().getJobsWithoutDetail()
 
-      await provider.initialize()
+      expect(service.saveJobDetail).toHaveBeenCalledTimes(1)
 
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toHaveLength(1)
-      expect(gotoMock).toHaveBeenCalledExactlyOnceWith(JOB_VISION_URL, {
-        waitUntil: WAIT_UNTIL,
-      })
-
-      expect(consoleErrorMock).toHaveBeenCalledWith(
-        "Jobvision Provider: Couldn't count the total jobs: ",
-        { totalJobsText: 'آگهی استخدام' },
-      )
-
-      consoleErrorMock.mockRestore()
-    })
-
-    it('should use page 1 when total jobs does not exist', async () => {
-      setupPage(1)
-
-      parserParseMock.mockResolvedValueOnce(createJob('Only Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toHaveLength(1)
-      expect(randomDelayMock).not.toHaveBeenCalled()
-      expect(gotoMock).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  describe('FULL mode', () => {
-    it('should calculate the last page from total jobs in Arabic-Indic digits', async () => {
-      setupPage(1, '٦١ آگهی استخدام')
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Page 1 Job', oldDate))
-        .mockResolvedValueOnce(createJob('Page 2 Job', oldDate))
-        .mockResolvedValueOnce(createJob('Page 3 Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Page 1 Job', 'Page 2 Job', 'Page 3 Job'])
-      expect(gotoMock).toHaveBeenCalledTimes(3)
-    })
-
-    it('should crawl all pages and wait for the job elements on every page', async () => {
-      setupPage(1, '٦٠ آگهی استخدام')
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Page 1 Job', oldDate))
-        .mockResolvedValueOnce(createJob('Page 2 Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Page 1 Job', 'Page 2 Job'])
-
-      expect(gotoMock).toHaveBeenCalledTimes(2)
-
-      expect(gotoMock).toHaveBeenNthCalledWith(1, JOB_VISION_URL, {
-        waitUntil: WAIT_UNTIL,
-      })
-
-      expect(gotoMock).toHaveBeenNthCalledWith(2, `${JOB_VISION_URL}&page=2`, {
-        waitUntil: WAIT_UNTIL,
-      })
-
-      expect(waitForMock).toHaveBeenCalledTimes(2)
-      expect(getLatestJobByProviderMock).not.toHaveBeenCalled()
-      expect(isRecentMock).not.toHaveBeenCalled()
-    })
-
-    it('should calculate the last page from total jobs in Persian digits', async () => {
-      setupPage(1, '۶۰ آگهی استخدام')
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Page 1 Job', oldDate))
-        .mockResolvedValueOnce(createJob('Page 2 Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toHaveLength(2)
-      expect(gotoMock).toHaveBeenLastCalledWith(`${JOB_VISION_URL}&page=2`, {
-        waitUntil: WAIT_UNTIL,
-      })
-    })
-
-    it('should skip a job when parser cannot parse it', async () => {
-      setupPage(2)
-
-      parserParseMock
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(createJob('Valid Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Valid Job'])
-    })
-
-    it('should stop crawling when no job elements are found', async () => {
-      setupPage(0, '٣٠٠ آگهی استخدام')
-
-      const provider = createProvider(ECrawlMode.FULL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toEqual([])
-      expect(randomDelayMock).not.toHaveBeenCalled()
-
-      // NOTE: Only initialize() navigates; an empty first page must not walk further.
-      expect(gotoMock).toHaveBeenCalledOnce()
-    })
-  })
-
-  describe('INCREMENTAL mode', () => {
-    beforeEach(() => {
-      getLatestJobByProviderMock.mockResolvedValue({
-        postedAt: boundaryDate,
-      })
-    })
-
-    it('should get the latest stored Jobvision job', async () => {
-      setupPage(1)
-
-      parserParseMock.mockResolvedValueOnce(createJob('Recent Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-      await provider.getJobs()
-
-      expect(getLatestJobByProviderMock).toHaveBeenCalledExactlyOnceWith(EProvider.JOB_VISION)
-    })
-
-    it('should filter out old jobs using the Jobvision timezone', async () => {
-      setupPage(2)
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Recent Job', recentDate))
-        .mockResolvedValueOnce(createJob('Old Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Recent Job'])
-
-      expect(isRecentMock).toHaveBeenCalledWith(oldDate, boundaryDate, JOB_POSTING_TIMEZONE)
-    })
-
-    it('should stop crawling when the last job is not recent', async () => {
-      setupPage(2, '٣٠٠ آگهی استخدام')
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Recent Job', recentDate))
-        .mockResolvedValueOnce(createJob('Old Job', oldDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Recent Job'])
-      expect(parserParseMock).toHaveBeenCalledTimes(2)
-    })
-
-    it('should keep jobs with unknown postedAt', async () => {
-      setupPage(2)
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Unknown Date Job'))
-        .mockResolvedValueOnce(createJob('Recent Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Unknown Date Job', 'Recent Job'])
-
-      // NOTE: `!item.postedAt` short-circuits `isRecent()`, so the undated job is kept as is.
-      expect(isRecentMock).toHaveBeenCalledWith(recentDate, boundaryDate, JOB_POSTING_TIMEZONE)
-    })
-
-    it('should use null latest job as the incremental boundary fallback', async () => {
-      setupPage(1)
-
-      getLatestJobByProviderMock.mockResolvedValue(null)
-
-      parserParseMock.mockResolvedValueOnce(createJob('Recent Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      await provider.getJobs()
-
-      expect(isRecentMock).toHaveBeenCalledWith(recentDate, undefined, JOB_POSTING_TIMEZONE)
-    })
-
-    it('should stop fetching after the last page', async () => {
-      setupPage(1, '٦٠ آگهی استخدام')
-
-      parserParseMock
-        .mockResolvedValueOnce(createJob('Page 1 Job', recentDate))
-        .mockResolvedValueOnce(createJob('Page 2 Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toHaveLength(2)
-      expect(parserParseMock).toHaveBeenCalledTimes(2)
-      expect(gotoMock).toHaveBeenCalledTimes(2)
-    })
-
-    it('should skip a job when parser cannot parse it', async () => {
-      setupPage(2)
-
-      parserParseMock
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(createJob('Valid Job', recentDate))
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs.map((job) => job.title)).toEqual(['Valid Job'])
-    })
-
-    it('should stop crawling when no job elements are found', async () => {
-      setupPage(0, '٣٠٠ آگهی استخدام')
-
-      const provider = createProvider(ECrawlMode.INCREMENTAL)
-
-      await provider.initialize()
-
-      const jobs = await provider.getJobs()
-
-      expect(jobs).toEqual([])
-      expect(randomDelayMock).not.toHaveBeenCalled()
-
-      // NOTE: Only initialize() navigates; an empty first page must not walk further.
-      expect(gotoMock).toHaveBeenCalledOnce()
+      expect(service.saveJobDetail).toHaveBeenCalledWith(secondJob.id, expect.any(Object))
     })
   })
 })

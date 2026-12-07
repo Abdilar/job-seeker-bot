@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { JOB_POSTING_TIMEZONE } from '../../crawlers/constants'
+import { TEHRAN_TIMEZONE } from '../../constants'
 import { JobExpirationScheduler } from './job-expiration.scheduler'
 
 const { scheduleMock } = vi.hoisted(() => ({ scheduleMock: vi.fn() }))
@@ -27,7 +27,7 @@ describe('JobExpirationScheduler', () => {
     new JobExpirationScheduler(task).start()
 
     expect(scheduleMock).toHaveBeenCalledWith('0 3 * * *', expect.any(Function), {
-      timezone: JOB_POSTING_TIMEZONE,
+      timezone: TEHRAN_TIMEZONE,
     })
   })
 
@@ -37,7 +37,7 @@ describe('JobExpirationScheduler', () => {
     new JobExpirationScheduler(task).start()
 
     expect(scheduleMock).toHaveBeenCalledWith('0 5 * * *', expect.any(Function), {
-      timezone: JOB_POSTING_TIMEZONE,
+      timezone: TEHRAN_TIMEZONE,
     })
   })
 

@@ -1,8 +1,7 @@
 import type { Locator } from 'playwright'
 import { EContractType, EProvider } from '../../../types'
-import type { ICompany, ICrawledJob, ILocation } from '../../../types'
+import type { ICompany, ICrawledJob, ICrawledJobDetail, ILocation, ISalary } from '../../../types'
 import { TODAY } from '../../../constants'
-import { LOCATION_COUNTRY } from '../../constants'
 import {
   COMPANY_SELECTOR,
   IRAN_TALENT_ORIGIN,
@@ -16,12 +15,13 @@ import {
 import type { IJobParserStrategy } from '../job.model'
 import { getLocatorText, toEnglishDigits } from '../../utilities'
 import { convertDaysAgoToJalaliDate } from '../../../utilities'
+import { IRAN_LOCATION } from '../../constants'
 
 export class IranTalentParser implements IJobParserStrategy {
   // NOTE: The provider reads the contract types once per page and hands them to a new strategy, so this one answers from its map alone and never touches the Playwright page.
   constructor(private readonly contractTypes: Map<string, EContractType> = new Map()) {}
 
-  async parse(content: Locator): Promise<ICrawledJob | undefined> {
+  async parseSummary(content: Locator): Promise<ICrawledJob | undefined> {
     try {
       const href = await content.getAttribute('href')
       if (!href) {
@@ -35,7 +35,6 @@ export class IranTalentParser implements IJobParserStrategy {
       const company: ICompany = this.parseCompany(companyAttribute)
       const locationAttribute = await getLocatorText(content.locator(LOCATION_SELECTOR))
       const location: ILocation = this.parseLocation(locationAttribute)
-      const salary = await getLocatorText(content.locator(SALARY_SELECTOR))
 
       return {
         title: title.trim(),
@@ -43,13 +42,29 @@ export class IranTalentParser implements IJobParserStrategy {
         provider: EProvider.IRAN_TALENT,
         postedAt,
         contractType: this.getContractType(id),
-        salary: salary.trim(),
         location,
         company,
       }
     } catch {
       // eslint-disable-next-line no-console
       console.error(`IranTalent parser has been occurred an Error!`)
+      return undefined
+    }
+  }
+
+  async parseDetail(content: Locator, url: string): Promise<ICrawledJobDetail | undefined> {
+    try {
+      const salary: ISalary = {
+        raw: await getLocatorText(content.locator(SALARY_SELECTOR)),
+      }
+
+      return {
+        applicationUrl: url,
+        salary,
+      }
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`IranTalent detail parser has been occurred an Error!`, { error })
       return undefined
     }
   }
@@ -86,7 +101,7 @@ export class IranTalentParser implements IJobParserStrategy {
   // INFO: `Location` has no city column, so the card's city text lands in `province`; Jobinja fills the same field with a province.
   private parseLocation(city: string): ILocation {
     return {
-      country: LOCATION_COUNTRY,
+      country: IRAN_LOCATION,
       province: city.trim(),
     }
   }

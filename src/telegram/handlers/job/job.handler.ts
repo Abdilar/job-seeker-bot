@@ -1,11 +1,11 @@
-import { Bot } from 'grammy'
-import { IJobHandler } from './job.model'
+import type { Bot } from 'grammy'
+import type { IJobHandler } from './job.model'
 import type { IJobService, IJobVerificationService } from '../../../services'
 import type { IJob } from '../../../types'
 import { JobFormatter } from '../../formatters'
-import { TelegramContextType } from '../../telegram.model'
+import type { TelegramContextType } from '../../telegram.model'
 import { JobDetailsKeyboard } from '../../keyboards'
-import { IJobRenderer } from '../../renders'
+import type { IJobRenderer } from '../../renders'
 
 export class JobHandler implements IJobHandler {
   private readonly detailsKeyboard = new JobDetailsKeyboard()

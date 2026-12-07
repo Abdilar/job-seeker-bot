@@ -13,6 +13,8 @@ const createJob = (overrides: Partial<IJob> = {}): IJob => ({
   status: EJobStatus.ACTIVE,
   company: { fullName: 'Example' },
   location: { country: 'Iran', province: 'Tehran' },
+  createdAt: new Date(),
+  updatedAt: new Date(),
   ...overrides,
 })
 

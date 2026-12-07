@@ -1,24 +1,26 @@
 import type { Locator, Page } from 'playwright'
-import { JOB_POSTING_TIMEZONE, WAIT_UNTIL } from '../../constants'
+import { WAIT_UNTIL } from '../../constants'
 import type { IJobProvider } from '../job.model'
-import { EContractType, EProvider, type ICrawledJob } from '../../../types'
-import { type JobParser, IranTalentParser } from '../../parsers'
+import type { EContractType, ICrawledJobDetail, IExtractedJob, IJob } from '../../../types'
+import { EProvider, type ICrawledJob } from '../../../types'
+import { type JobParser } from '../../parsers'
 import { convertPersianContractTypeToEContractType, toEnglishDigits } from '../../utilities'
 import {
-  IRAN_TALENT_RENDER_TIMEOUT,
+  DETAIL_ELEMENT_SELECTOR,
   IRAN_TALENT_URL,
   JOB_ELEMENT_SELECTOR,
-  MAIN_ELEMENT_SELECTOR,
+  SUMMARY_ELEMENT_SELECTOR,
 } from './iran-talent.constant'
-import { isRecent, randomDelay } from '../../../utilities'
-import type { IJobService } from '../../../services'
-import { ECrawlMode } from '../../../constants'
+import { getElement, isRecent, randomDelay, waitForElements } from '../../../utilities'
+import { JobExtractionService, type IJobService } from '../../../services'
+import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
 import type { IIranTalentSearchState } from './iran-talent.model'
+import { JobExtractionApi } from '../../../api'
 
 export class IranTalentProduct implements IJobProvider {
   private lastPage: number = 1
   private currentPage: number = 1
-  private mainElement?: Locator
+  private mainSummaryElement?: Locator
   private searchStateLoaded = false
   private searchState?: IIranTalentSearchState
   private searchStateWarningShown = false
@@ -30,34 +32,16 @@ export class IranTalentProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
-  async initialize(): Promise<void> {
-    // NOTE: IranTalent server-renders each page, so `?page=` resolves without the cached-session clearing Jobvision needs.
+  async initializeSummary(): Promise<void> {
     await this.page.goto(IRAN_TALENT_URL, { waitUntil: WAIT_UNTIL })
-    await this.waitForJobs()
-    this.mainElement = this.getElement(MAIN_ELEMENT_SELECTOR)
+    await waitForElements(this.page, JOB_ELEMENT_SELECTOR)
+    this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
 
-    // NOTE: The search state can lag one page behind the rendered paginator, so the page count comes from the DOM.
     this.lastPage = await this.getLastPageFromPagination()
   }
 
-  private getElement(selector: string): Locator {
-    return this.page.locator(selector)
-  }
-
-  private async waitForJobs(): Promise<void> {
-    try {
-      // NOTE: Cards hydrate after the document is ready, so a successful navigation alone does not mean they exist.
-      await this.page
-        .locator(JOB_ELEMENT_SELECTOR)
-        .first()
-        .waitFor({ state: 'visible', timeout: IRAN_TALENT_RENDER_TIMEOUT })
-    } catch {
-      throw new Error(`IranTalent Provider: Job cards have not been rendered.`)
-    }
-  }
-
   private async getLastPageFromPagination(): Promise<number> {
-    const pageButtons = this.getElement('button.page-number')
+    const pageButtons = getElement(this.page, 'button.page-number')
     const pageButtonsTotal = await pageButtons.count()
 
     if (!pageButtonsTotal) {
@@ -85,9 +69,8 @@ export class IranTalentProduct implements IJobProvider {
       await this.page.goto(`${IRAN_TALENT_URL}&page=${this.currentPage}`, {
         waitUntil: WAIT_UNTIL,
       })
-      await this.waitForJobs()
-      this.mainElement = this.getElement(MAIN_ELEMENT_SELECTOR)
-      this.resetSearchState()
+      await waitForElements(this.page, JOB_ELEMENT_SELECTOR)
+      this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
     }
   }
 
@@ -134,14 +117,12 @@ export class IranTalentProduct implements IJobProvider {
         console.info(`IranTalent Provider: Fetching page "${page}"`)
         const items = await this.fetchJobs()
         const recentJobs = items.filter(
-          (item) =>
-            !item.postedAt || isRecent(item.postedAt, latestJob?.postedAt, JOB_POSTING_TIMEZONE),
+          (item) => !item.postedAt || isRecent(item.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE),
         )
         jobs.push(...recentJobs)
         const lastJob = items.at(-1)
         shouldContinue = lastJob
-          ? !lastJob.postedAt ||
-            isRecent(lastJob.postedAt, latestJob?.postedAt, JOB_POSTING_TIMEZONE)
+          ? !lastJob.postedAt || isRecent(lastJob.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE)
           : false
         // eslint-disable-next-line no-console
         console.info(`IranTalent Provider: Fetch has been done.`, {
@@ -168,16 +149,16 @@ export class IranTalentProduct implements IJobProvider {
     return this.mode === ECrawlMode.FULL ? this.getFullJobs() : this.getIncrementalJobs()
   }
 
-  private async fetchJobs(): Promise<ICrawledJob[]> {
-    if (!this.mainElement) {
-      throw new Error(`mainElement is required: ${this.mainElement}`)
+  private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
+    if (!this.mainSummaryElement) {
+      throw new Error(`mainSummaryElement is required: ${this.mainSummaryElement}`)
     }
 
     // NOTE: `fetchJobs()` runs once per navigated page, so the search state is read once per page here instead of being cached per parser.
-    this.parser.setParser(new IranTalentParser(await this.readContractTypes()))
+    // this.parser.setParser(new IranTalentParser(await this.readContractTypes()))
 
-    const jobElements = this.mainElement.locator(JOB_ELEMENT_SELECTOR)
-    const jobCount = await jobElements.count()
+    const jobElements = this.mainSummaryElement.locator(JOB_ELEMENT_SELECTOR)
+    const jobCount = count ?? (await jobElements.count())
 
     if (!jobCount) {
       throw new Error('No job elements found.')
@@ -185,7 +166,7 @@ export class IranTalentProduct implements IJobProvider {
     const jobs: Array<ICrawledJob> = []
 
     for (let index = 0; index < jobCount; index++) {
-      const job = await this.parser.parse(jobElements.nth(index))
+      const job = await this.parser.parseSummary(jobElements.nth(index))
       if (!job) {
         // eslint-disable-next-line no-console
         console.error(`Couldn't parse a job: `, { page: this.currentPage, index: index + 1 })
@@ -195,6 +176,96 @@ export class IranTalentProduct implements IJobProvider {
     }
 
     return jobs
+  }
+
+  async getJobsByCount(count: number): Promise<ICrawledJob[]> {
+    return await this.fetchJobs(count)
+  }
+
+  async getJobsWithoutDetail(count?: number): Promise<IJob[]> {
+    const jobExtractionApi = new JobExtractionApi()
+    const jobExtractionService = new JobExtractionService(jobExtractionApi)
+
+    const jobsWithoutDetail = await this.service.getJobsWithoutDetail(EProvider.IRAN_TALENT, count)
+    // eslint-disable-next-line no-console
+    console.log(
+      `IranTalent provider: getJobsWithoutDetail() -> Found ${jobsWithoutDetail.length} jobs without details.`,
+    )
+    const condition = jobsWithoutDetail.length
+    // eslint-disable-next-line no-console
+    console.log(`IranTalent provider: getJobsWithoutDetail() -> condition: ${condition}`)
+    for (let index = 0; index < condition; index++) {
+      try {
+        const mainElement = await this.getJobDetailElement(jobsWithoutDetail[index])
+        const description = await mainElement.innerText()
+        const extractJobData = await jobExtractionService.extractJobDetail(description)
+
+        const jobDetail = await this.parser.parseDetail(mainElement, jobsWithoutDetail[index].url)
+        const data: ICrawledJobDetail | undefined = this.updateJobDetail(extractJobData, jobDetail)
+
+        if (data) {
+          const jobData = await this.service.saveJobDetail(jobsWithoutDetail[index].id, data)
+          // eslint-disable-next-line no-console
+          console.log(`JobVision provider: getJobsWithoutDetail() -> jobDetail:`, {
+            detail: data,
+            jobData,
+          })
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.log(`jobinja provider: getJobsWithoutDetail() -> error:`, {
+          error,
+        })
+        continue
+      }
+    }
+    return jobsWithoutDetail
+  }
+
+  async getJobsWithoutDetailByCount(count: number): Promise<IJob[]> {
+    return await this.getJobsWithoutDetail(count)
+  }
+
+  private async getJobDetailElement(job: IJob): Promise<Locator> {
+    if (!job.url) {
+      throw new Error('Url not found...')
+    }
+
+    await this.page.goto(job.url, { waitUntil: WAIT_UNTIL })
+    const mainElement = this.page.locator(DETAIL_ELEMENT_SELECTOR).first()
+    await mainElement.waitFor({ state: 'attached' })
+
+    if ((await mainElement.count()) === 0) {
+      throw new Error(`The ${DETAIL_ELEMENT_SELECTOR} selector does not exist!`)
+    }
+
+    return mainElement
+  }
+
+  private updateJobDetail(
+    extractJob: IExtractedJob,
+    jobDetail?: ICrawledJobDetail,
+  ): ICrawledJobDetail | undefined {
+    if (!jobDetail) {
+      return undefined
+    }
+
+    jobDetail = {
+      ...jobDetail,
+      description: extractJob.description || undefined,
+      category: extractJob.category || undefined,
+      gender: extractJob.gender || undefined,
+      experience: extractJob.experience || undefined,
+      education: extractJob.education || undefined,
+      skills: extractJob.skills,
+      responsibilities: extractJob.responsibilities,
+      requirements: extractJob.requirements,
+      preferredQualifications: extractJob.preferredQualifications,
+      benefits: extractJob.benefits,
+      workMode: extractJob.workMode || undefined,
+      visaSponsorship: extractJob.visaSponsorship || undefined,
+    }
+    return jobDetail
   }
 
   // NOTE: Angular can keep the search result under a generated state key; look for the result object instead of assuming it is always at the root.
@@ -236,7 +307,7 @@ export class IranTalentProduct implements IJobProvider {
           Array.isArray(dataRecord.data) ||
           Array.isArray(record.boosted_positions)
         ) {
-          return record as IIranTalentSearchState['serverSideSearchResult']
+          return record
         }
       }
 
@@ -261,7 +332,7 @@ export class IranTalentProduct implements IJobProvider {
     }
 
     this.searchStateLoaded = true
-    const stateElement = this.getElement('script#ng-state').first()
+    const stateElement = getElement(this.page, 'script#ng-state').first()
 
     if (!(await stateElement.count())) {
       this.warnSearchStateFallback('missing')

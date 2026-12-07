@@ -48,7 +48,6 @@ const prismaJob: Job & { company: Company; location: Location } = {
   title: 'Example',
   url: 'https://example.com/job/1',
   contractType: EContractType.FULL_TIME,
-  salary: null,
   postedAt: new Date('2026-11-01T10:00:00.000Z'),
   provider: PrismaProvider.JOB_IN_JA,
   status: PrismaJobStatus.ACTIVE,

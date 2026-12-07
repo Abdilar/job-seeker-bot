@@ -1,13 +1,22 @@
-import { Locator } from 'playwright'
-import { EProvider, ICompany, ICrawledJob, ILocation } from '../../../types'
+import type { Locator, Page } from 'playwright'
+import type {
+  ICompany,
+  ICrawledJob,
+  ICrawledJobDetail,
+  IJobExperience,
+  ILocation,
+} from '../../../types'
+import { EEducationLevel, EGender, EProvider, EWorkMode } from '../../../types'
 import { TODAY } from '../../../constants'
-import { LOCATION_COUNTRY } from '../../constants'
-import { IJobParserStrategy } from '../job.model'
+import type { IJobParserStrategy } from '../job.model'
 import { convertPersianContractTypeToEContractType, toEnglishDigits } from '../../utilities'
-import { convertDaysAgoToJalaliDate } from '../../../utilities'
+import { convertDaysAgoToJalaliDate, normalizeText } from '../../../utilities'
+import { IRAN_LOCATION } from '../../constants'
 
 export class JobInJaParser implements IJobParserStrategy {
-  async parse(content: Locator): Promise<ICrawledJob | undefined> {
+  constructor(private readonly page: Page) {}
+
+  async parseSummary(content: Locator): Promise<ICrawledJob | undefined> {
     try {
       const url = await content.locator('.c-jobListView__titleLink').getAttribute('href')
       if (!url) {
@@ -27,27 +36,171 @@ export class JobInJaParser implements IJobParserStrategy {
       const contractTypeAttribute: string =
         (await attributes.nth(2).locator('span > span').nth(0).textContent()) || ''
       const contractType: string = contractTypeAttribute.replaceAll('قرارداد', '').trim()
-      const salaryLocator = attributes.nth(2).locator('span > span').nth(1)
 
-      const salaryAttribute: string = (await salaryLocator.count())
-        ? (await salaryLocator.textContent()) || ''
-        : ''
-      const salary: string = salaryAttribute.replaceAll(/\(|\)|حقوق از/g, '')
       return {
         title: title.trim(),
         url,
         provider: EProvider.JOB_IN_JA,
         postedAt,
         contractType: convertPersianContractTypeToEContractType(contractType),
-        salary,
         location,
         company,
       }
     } catch {
       // eslint-disable-next-line no-console
-      console.error(`Jobinja parser has been occurred an Error!`)
+      console.error(`Jobinja summary parser has been occurred an Error!`)
       return undefined
     }
+  }
+
+  async parseDetail(content: Locator, url: string): Promise<ICrawledJobDetail | undefined> {
+    try {
+      // eslint-disable-next-line no-console
+      console.log(`jobinja parser: parseDetail(job: IJob) -> jobUrl: ${url}`)
+
+      const infoItemElements = content.locator('.c-infoBox__item')
+      const infoItems = await this.parseInfoItems(infoItemElements)
+      const category = infoItems.get('دسته بندی شغلی')?.[0]
+      const salary = this.parseSalary(infoItems)
+      const gender = this.parseGender(infoItems)
+      const educationalLevel = this.parseEducationalLevel(infoItems)
+      const skills = infoItems.get('مهارت های مورد نیاز') ?? []
+      const workMode = this.parseWorkMode(infoItems)
+      const experience = this.parseExperience(infoItems)
+
+      const result = {
+        category: category,
+        salary: {
+          raw: salary ?? '',
+        },
+        gender: gender,
+        skills: skills,
+        experience: experience,
+        education: educationalLevel,
+        workMode: workMode,
+        applicationUrl: url,
+      }
+      // eslint-disable-next-line no-console
+      console.log(`jobinja parser: parseDetail(job: IJob) -> result: `, { result })
+      return result
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`Jobinja detail parser has been occurred an Error!`, { error })
+      return undefined
+    }
+  }
+
+  private async parseInfoItems(elements: Locator): Promise<Map<string, string[]>> {
+    const result: Map<string, string[]> = new Map<string, string[]>()
+    const count = await elements.count()
+    for (let index = 0; index < count; index++) {
+      const info = elements.nth(index)
+      const title = await info.locator('.c-infoBox__itemTitle').textContent()
+
+      if (!title) {
+        continue
+      }
+
+      const values = await info.locator('.tags .black').allTextContents()
+
+      result.set(
+        normalizeText(title),
+        values.map(normalizeText).filter((item) => item.length > 0),
+      )
+    }
+
+    return result
+  }
+
+  private parseExperience(items: Map<string, string[]>): IJobExperience | undefined {
+    const experienceData = items.get('حداقل سابقه کار')?.[0]
+
+    if (!experienceData || experienceData === 'مهم نیست') {
+      return undefined
+    }
+
+    const numbers = toEnglishDigits(experienceData).match(/\d+/g)?.map(Number) ?? []
+
+    const [first, second] = numbers
+
+    if (first === undefined) {
+      return undefined
+    }
+
+    if (experienceData.includes('کمتر از')) {
+      return {
+        raw: experienceData,
+        maxYears: first,
+      }
+    }
+
+    if (second !== undefined && experienceData.includes('تا')) {
+      return {
+        raw: experienceData,
+        minYears: first,
+        maxYears: second,
+      }
+    }
+
+    return {
+      raw: experienceData,
+      minYears: first,
+    }
+  }
+
+  private parseEducationalLevel(items: Map<string, string[]>): EEducationLevel | undefined {
+    const educationalLevel = items.get('حداقل مدرک تحصیلی')?.[0]
+    return educationalLevel !== normalizeText('مهم نیست')
+      ? educationalLevel === normalizeText('کارشناسی')
+        ? EEducationLevel.BACHELOR
+        : educationalLevel === normalizeText('دیپلم')
+          ? EEducationLevel.HIGH_SCHOOL
+          : educationalLevel === normalizeText('کارشناسی ارشد') ||
+              educationalLevel === normalizeText('فوق‌لیسانس')
+            ? EEducationLevel.MASTER
+            : educationalLevel === normalizeText('کاردانی') ||
+                educationalLevel === normalizeText('فوق‌دیپلم')
+              ? EEducationLevel.ASSOCIATE
+              : EEducationLevel.PHD
+      : undefined
+  }
+
+  private parseGender(items: Map<string, string[]>): EGender | undefined {
+    const gender = items.get('جنسیت')?.[0]
+    return gender !== normalizeText('مهم نیست')
+      ? gender === normalizeText('زن')
+        ? EGender.WOMAN
+        : EGender.MAN
+      : undefined
+  }
+
+  private parseSalary(items: Map<string, string[]>): string | undefined {
+    const salary = items.get('حقوق')?.[0] ?? ''
+    const rawSalary = salary
+      ?.replaceAll('از', '')
+      .replaceAll('تومان', '')
+      .replaceAll(',', '')
+      .trim()
+    return salary !== 'توافقی' ? toEnglishDigits(rawSalary) : undefined
+  }
+
+  private parseWorkMode(items: Map<string, string[]>): EWorkMode | undefined {
+    const workMode = items.get('نوع همکاری') ?? []
+    if (workMode.length === 1) {
+      return workMode[0] === 'تمام وقت' || workMode[0] === 'پاره وقت'
+        ? EWorkMode.ONSITE
+        : EWorkMode.REMOTE
+    }
+
+    if (workMode.length === 2) {
+      return workMode.findIndex((item) => item === 'دورکاری') !== -1 &&
+        (workMode.findIndex((item) => item === 'تمام وقت') !== -1 ||
+          workMode.findIndex((item) => item === 'پاره وقت') !== -1)
+        ? EWorkMode.HYBRID
+        : EWorkMode.ONSITE
+    }
+
+    return undefined
   }
 
   private parseCompany(name: string): ICompany {
@@ -62,7 +215,7 @@ export class JobInJaParser implements IJobParserStrategy {
   }
 
   private parseLocation(name: string): ILocation {
-    const country = LOCATION_COUNTRY
+    const country = IRAN_LOCATION
     const fullName = name.trim()
     const [province] = fullName.split('،', 2).map((item) => item.trim())
 

@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { JOB_POSTING_TIMEZONE } from '../../crawlers/constants'
+import { TEHRAN_TIMEZONE } from '../../constants'
 import type { ExpireJobsTask } from '../../tasks'
 
 export class JobExpirationScheduler {
@@ -19,7 +19,7 @@ export class JobExpirationScheduler {
         }
       },
       {
-        timezone: JOB_POSTING_TIMEZONE,
+        timezone: TEHRAN_TIMEZONE,
       },
     )
 

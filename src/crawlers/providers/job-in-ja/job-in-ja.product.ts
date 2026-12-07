@@ -1,18 +1,24 @@
 import type { Locator, Page } from 'playwright'
-import { JOB_POSTING_TIMEZONE, WAIT_UNTIL } from '../../constants'
+import { WAIT_UNTIL } from '../../constants'
 import { toEnglishDigits } from '../../utilities'
 import type { IJobProvider } from '../job.model'
-import { EProvider, type ICrawledJob } from '../../../types'
+import type { IExtractedJob, ICrawledJobDetail } from '../../../types'
+import { EProvider, type IJob, type ICrawledJob } from '../../../types'
 import type { JobParser } from '../../parsers'
-import { JOB_IN_JA_URL, MAIN_ELEMENT_SELECTOR } from './job-in-ja.constant'
-import { isRecent, randomDelay } from '../../../utilities'
-import type { IJobService } from '../../../services'
-import { ECrawlMode } from '../../../constants'
+import {
+  DETAIL_ELEMENT_SELECTOR,
+  JOB_IN_JA_URL,
+  SUMMARY_ELEMENT_SELECTOR,
+} from './job-in-ja.constant'
+import { getElement, isRecent, randomDelay } from '../../../utilities'
+import { JobExtractionService, type IJobService } from '../../../services'
+import { ECrawlMode, TEHRAN_TIMEZONE } from '../../../constants'
+import { JobExtractionApi } from '../../../api'
 
 export class JobInJaProduct implements IJobProvider {
   private lastPage: number = 1
   private currentPage: number = 1
-  private mainElement?: Locator
+  private mainSummaryElement?: Locator
 
   constructor(
     private readonly page: Page,
@@ -21,20 +27,15 @@ export class JobInJaProduct implements IJobProvider {
     private readonly mode: ECrawlMode,
   ) {}
 
-  async initialize(): Promise<void> {
+  async initializeSummary(): Promise<void> {
     await this.page.goto(JOB_IN_JA_URL, { waitUntil: WAIT_UNTIL })
-    this.mainElement = await this.getElement(MAIN_ELEMENT_SELECTOR)
+    this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
 
     this.lastPage = await this.getLastPage()
   }
 
-  private async getElement(selector: string): Promise<Locator> {
-    const element = this.page.locator(selector)
-    return element
-  }
-
   private async getLastPage() {
-    const paginationElements = await this.getElement('#js-jobSearchPaginator ul > li')
+    const paginationElements = getElement(this.page, '#js-jobSearchPaginator ul > li')
     const paginationElementsTotal = await paginationElements.count()
 
     if (!paginationElementsTotal) {
@@ -55,7 +56,7 @@ export class JobInJaProduct implements IJobProvider {
       await this.page.goto(`${JOB_IN_JA_URL}&page=${this.currentPage}`, {
         waitUntil: WAIT_UNTIL,
       })
-      this.mainElement = await this.getElement(MAIN_ELEMENT_SELECTOR)
+      this.mainSummaryElement = getElement(this.page, SUMMARY_ELEMENT_SELECTOR)
     }
   }
 
@@ -102,14 +103,12 @@ export class JobInJaProduct implements IJobProvider {
         console.info(`Jobinja Provider: Fetching page "${page}"`)
         const items = await this.fetchJobs()
         const recentJobs = items.filter(
-          (item) =>
-            !item.postedAt || isRecent(item.postedAt, latestJob?.postedAt, JOB_POSTING_TIMEZONE),
+          (item) => !item.postedAt || isRecent(item.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE),
         )
         jobs.push(...recentJobs)
         const lastJob = items.at(-1)
         shouldContinue = lastJob
-          ? !lastJob.postedAt ||
-            isRecent(lastJob.postedAt, latestJob?.postedAt, JOB_POSTING_TIMEZONE)
+          ? !lastJob.postedAt || isRecent(lastJob.postedAt, latestJob?.postedAt, TEHRAN_TIMEZONE)
           : false
         // eslint-disable-next-line no-console
         console.info(`Jobinja Provider: Fetch has been done.`, {
@@ -132,16 +131,12 @@ export class JobInJaProduct implements IJobProvider {
     return jobs
   }
 
-  async getJobs(): Promise<ICrawledJob[]> {
-    return this.mode === ECrawlMode.FULL ? this.getFullJobs() : this.getIncrementalJobs()
-  }
-
-  private async fetchJobs(): Promise<ICrawledJob[]> {
-    if (!this.mainElement) {
-      throw new Error(`mainElement is required: ${this.mainElement}`)
+  private async fetchJobs(count?: number): Promise<ICrawledJob[]> {
+    if (!this.mainSummaryElement) {
+      throw new Error(`mainSummaryElement is required: ${this.mainSummaryElement}`)
     }
-    const jobElements = this.mainElement.locator('.c-jobListView__item')
-    const jobCount = await jobElements.count()
+    const jobElements = this.mainSummaryElement.locator('.c-jobListView__item')
+    const jobCount = count ?? (await jobElements.count())
 
     if (!jobCount) {
       throw new Error('No job elements found.')
@@ -149,7 +144,7 @@ export class JobInJaProduct implements IJobProvider {
     const jobs: Array<ICrawledJob> = []
 
     for (let index = 0; index < jobCount; index++) {
-      const job = await this.parser.parse(jobElements.nth(index))
+      const job = await this.parser.parseSummary(jobElements.nth(index))
       if (!job) {
         // eslint-disable-next-line no-console
         console.error(`Couldn't parse a job: `, { page: this.currentPage, index: index + 1 })
@@ -159,5 +154,95 @@ export class JobInJaProduct implements IJobProvider {
     }
 
     return jobs
+  }
+
+  async getJobs(): Promise<ICrawledJob[]> {
+    return this.mode === ECrawlMode.FULL ? this.getFullJobs() : this.getIncrementalJobs()
+  }
+
+  async getJobsByCount(count: number): Promise<ICrawledJob[]> {
+    return await this.fetchJobs(count)
+  }
+
+  async getJobsWithoutDetail(count?: number): Promise<IJob[]> {
+    const jobExtractionApi = new JobExtractionApi()
+    const jobExtractionService = new JobExtractionService(jobExtractionApi)
+
+    const jobsWithoutDetail = await this.service.getJobsWithoutDetail(EProvider.JOB_IN_JA, count)
+    // eslint-disable-next-line no-console
+    console.log(
+      `jobinja provider: getJobsWithoutDetail() -> Found ${jobsWithoutDetail.length} jobs without details.`,
+    )
+    const condition = jobsWithoutDetail.length
+    // eslint-disable-next-line no-console
+    console.log(`jobinja provider: getJobsWithoutDetail() -> condition: ${condition}`)
+    for (let index = 0; index < condition; index++) {
+      try {
+        const mainElement = await this.getJobDetailElement(jobsWithoutDetail[index])
+        const description = await mainElement.innerText()
+        const extractJobData = await jobExtractionService.extractJobDetail(description)
+
+        const jobDetail = await this.parser.parseDetail(mainElement, this.page.url())
+        const data: ICrawledJobDetail | undefined = this.updateJobDetail(extractJobData, jobDetail)
+
+        if (data) {
+          const jobData = await this.service.saveJobDetail(jobsWithoutDetail[index].id, data)
+          // eslint-disable-next-line no-console
+          console.log(`jobinja provider: getJobsWithoutDetail() -> jobDetail:`, {
+            detail: data,
+            jobData,
+          })
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.log(`jobinja provider: getJobsWithoutDetail() -> error:`, {
+          error,
+        })
+        continue
+      }
+    }
+    return jobsWithoutDetail
+  }
+
+  async getJobsWithoutDetailByCount(count: number): Promise<IJob[]> {
+    return await this.getJobsWithoutDetail(count)
+  }
+
+  private async getJobDetailElement(job: IJob): Promise<Locator> {
+    if (!job.url) {
+      throw new Error('Url not found...')
+    }
+
+    await this.page.goto(job.url, { waitUntil: WAIT_UNTIL })
+    const mainElement = this.page.locator(DETAIL_ELEMENT_SELECTOR)
+    await mainElement.waitFor({ state: 'attached' })
+
+    if ((await mainElement.count()) === 0) {
+      throw new Error(`The ${DETAIL_ELEMENT_SELECTOR} selector does not exist!`)
+    }
+
+    return mainElement
+  }
+
+  private updateJobDetail(
+    extractJob: IExtractedJob,
+    jobDetail?: ICrawledJobDetail,
+  ): ICrawledJobDetail | undefined {
+    if (!jobDetail) {
+      return undefined
+    }
+
+    jobDetail = {
+      ...jobDetail,
+      description: extractJob.description || undefined,
+      skills: extractJob.skills,
+      responsibilities: extractJob.responsibilities,
+      requirements: extractJob.requirements,
+      preferredQualifications: extractJob.preferredQualifications,
+      benefits: extractJob.benefits,
+      workMode: extractJob.workMode || undefined,
+      visaSponsorship: extractJob.visaSponsorship || undefined,
+    }
+    return jobDetail
   }
 }

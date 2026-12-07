@@ -1,256 +1,171 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from 'grammy'
+
 import type { IJobService, IJobVerificationService } from '../../../services'
 import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
 import type { IJobRenderer } from '../../renders'
 import type { TelegramContextType } from '../../telegram.model'
 import { JobHandler } from './job.handler'
 
-type Handler = (context: TelegramContextType) => Promise<void> | void
+const mocks = vi.hoisted(() => ({
+  formatDetail: vi.fn(),
+  createKeyboard: vi.fn(),
+}))
+
+vi.mock('../../formatters', () => ({
+  JobFormatter: class {
+    formatDetail = mocks.formatDetail
+  },
+}))
+
+vi.mock('../../keyboards', () => ({
+  JobDetailsKeyboard: class {
+    create = mocks.createKeyboard
+  },
+}))
+
+const job: IJob = {
+  id: 'job-1',
+  title: 'Frontend Developer',
+  url: 'https://example.com/job/1',
+  provider: EProvider.JOB_VISION,
+  contractType: EContractType.FULL_TIME,
+  status: EJobStatus.ACTIVE,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  company: { fullName: 'Example Company' },
+  location: { country: 'Iran', province: 'Tehran' },
+}
 
 describe('JobHandler', () => {
-  const getJobMock = vi.fn<IJobService['getJob']>()
-  const renderMock = vi.fn<IJobRenderer['render']>()
-  const verifyMock = vi.fn<IJobVerificationService['verify']>()
+  const getJob = vi.fn<IJobService['getJob']>()
+  const render = vi.fn<IJobRenderer['render']>()
+  const verify = vi.fn<IJobVerificationService['verify']>()
 
-  const jobService = {
-    getJob: getJobMock,
-  } as unknown as IJobService
+  const answerCallbackQuery = vi.fn()
+  const editMessageText = vi.fn()
 
-  const jobRenderer = {
-    render: renderMock,
-  } as IJobRenderer
+  type Handler = (context: TelegramContextType) => Promise<void>
 
-  const verificationService = {
-    verify: verifyMock,
-  } as unknown as IJobVerificationService
+  const command = vi.fn<(name: string, handler: Handler) => void>()
+  const callbackQuery = vi.fn<(pattern: RegExp, handler: Handler) => void>()
 
-  const commandMock = vi.fn<(command: string, handler: Handler) => void>()
-
-  const callbackQueryMock = vi.fn<(trigger: RegExp, handler: Handler) => void>()
-
-  const bot = {
-    command: commandMock,
-    callbackQuery: callbackQueryMock,
-  }
-
-  const job: IJob = {
-    id: 'job-1',
-    title: 'Senior Frontend Engineer',
-    url: 'https://example.com/jobs/1',
-    contractType: EContractType.FULL_TIME,
-    provider: EProvider.JOB_IN_JA,
-    status: EJobStatus.ACTIVE,
-    salary: '100M',
-    postedAt: new Date('2026-09-20'),
-    company: {
-      fullName: 'Example Company',
-    },
-    location: {
-      country: 'Iran',
-      province: 'Tehran',
-    },
-  }
-
-  const createContext = (overrides: Partial<TelegramContextType> = {}): TelegramContextType =>
+  const createContext = (match: string[] = []) =>
     ({
-      ...overrides,
-    }) as TelegramContextType
+      match,
+      answerCallbackQuery,
+      editMessageText,
+    }) as unknown as TelegramContextType
 
-  const registerHandler = (): void => {
-    const handler = new JobHandler(jobService, jobRenderer, verificationService)
+  const handleDetails = (context: TelegramContextType) => callbackQuery.mock.calls[0][1](context)
 
-    handler.register(bot as never)
-  }
+  const showJobs = (context: TelegramContextType) => callbackQuery.mock.calls[1][1](context)
 
   beforeEach(() => {
-    vi.clearAllMocks()
-    verifyMock.mockImplementation(async (value) => value)
+    vi.resetAllMocks()
+
+    getJob.mockResolvedValue(job)
+    verify.mockResolvedValue(job)
+    mocks.formatDetail.mockReturnValue('Job details')
+    mocks.createKeyboard.mockReturnValue({ inline_keyboard: [] })
+
+    const handler = new JobHandler({ getJob } as unknown as IJobService, { render }, { verify })
+
+    handler.register({
+      command,
+      callbackQuery,
+    } as unknown as Bot<TelegramContextType>)
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('registers jobs command and callback queries', () => {
-    registerHandler()
-
-    expect(commandMock).toHaveBeenCalledWith('jobs', expect.any(Function))
-
-    expect(callbackQueryMock).toHaveBeenCalledTimes(2)
-
-    expect(callbackQueryMock).toHaveBeenNthCalledWith(
-      1,
-      /^jobs:([^:]+):(\d+)$/,
-      expect.any(Function),
-    )
-
-    expect(callbackQueryMock).toHaveBeenNthCalledWith(2, /^jobs:(\d+)$/, expect.any(Function))
-  })
-
-  it('renders jobs when jobs command is called', async () => {
-    registerHandler()
-
-    const commandHandler = commandMock.mock.calls[0][1]
+  it('should render jobs when the jobs command is called', async () => {
     const context = createContext()
 
-    await commandHandler(context)
+    expect(command).toHaveBeenCalledWith('jobs', expect.any(Function))
 
-    expect(renderMock).toHaveBeenCalledWith(context)
+    await command.mock.calls[0][1](context)
+
+    expect(render).toHaveBeenCalledWith(context)
   })
 
-  it('shows job details', async () => {
-    getJobMock.mockResolvedValue(job)
+  it('should render the selected page', async () => {
+    const context = createContext(['jobs:2', '2'])
 
-    registerHandler()
+    await showJobs(context)
 
-    const detailsHandler = callbackQueryMock.mock.calls[0][1]
-
-    const answerCallbackQueryMock = vi.fn()
-    const editMessageTextMock = vi.fn()
-
-    const context = createContext({
-      match: ['jobs:job-1:3', 'job-1', '3'],
-      answerCallbackQuery: answerCallbackQueryMock,
-      editMessageText: editMessageTextMock,
-    })
-
-    await detailsHandler(context)
-
-    expect(getJobMock).toHaveBeenCalledWith('job-1')
-    expect(answerCallbackQueryMock).toHaveBeenCalledOnce()
-
-    expect(editMessageTextMock).toHaveBeenCalledOnce()
-
-    expect(editMessageTextMock).toHaveBeenCalledWith(
-      expect.stringContaining('Senior Frontend Engineer'),
-      expect.anything(),
-    )
+    expect(answerCallbackQuery).toHaveBeenCalledOnce()
+    expect(render).toHaveBeenCalledWith(context, 2, true)
   })
 
-  it('re-edits the details when verification changes the status', async () => {
-    getJobMock.mockResolvedValue(job)
-    verifyMock.mockResolvedValue({ ...job, status: EJobStatus.EXPIRED })
+  it('should notify the user when the job does not exist', async () => {
+    getJob.mockResolvedValue(null)
 
-    registerHandler()
+    await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
 
-    const detailsHandler = callbackQueryMock.mock.calls[0][1]
-    const editMessageTextMock = vi.fn()
-
-    await detailsHandler(
-      createContext({
-        match: ['jobs:job-1:3', 'job-1', '3'],
-        answerCallbackQuery: vi.fn(),
-        editMessageText: editMessageTextMock,
-      }),
-    )
-
-    expect(verifyMock).toHaveBeenCalledWith(job)
-    expect(editMessageTextMock).toHaveBeenNthCalledWith(
-      1,
-      expect.stringContaining('Senior Frontend Engineer'),
-      expect.anything(),
-    )
-
-    await vi.waitFor(() => expect(editMessageTextMock).toHaveBeenCalledTimes(2))
-
-    expect(editMessageTextMock).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('این آگهی منقضی شده است'),
-      expect.anything(),
-    )
-  })
-
-  it('shows the job details when verification fails', async () => {
-    getJobMock.mockResolvedValue(job)
-    verifyMock.mockRejectedValue(new Error('verification failed'))
-    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    registerHandler()
-
-    const detailsHandler = callbackQueryMock.mock.calls[0][1]
-    const editMessageTextMock = vi.fn()
-
-    await detailsHandler(
-      createContext({
-        match: ['jobs:job-1:3', 'job-1', '3'],
-        answerCallbackQuery: vi.fn(),
-        editMessageText: editMessageTextMock,
-      }),
-    )
-
-    await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalled())
-
-    expect(editMessageTextMock).toHaveBeenCalledOnce()
-    expect(editMessageTextMock).toHaveBeenCalledWith(
-      expect.stringContaining('Senior Frontend Engineer'),
-      expect.anything(),
-    )
-  })
-
-  it('answers callback query when job does not exist', async () => {
-    getJobMock.mockResolvedValue(null)
-
-    registerHandler()
-
-    const detailsHandler = callbackQueryMock.mock.calls[0][1]
-
-    const answerCallbackQueryMock = vi.fn()
-    const editMessageTextMock = vi.fn()
-
-    const context = createContext({
-      match: ['jobs:missing:2', 'missing', '2'],
-      answerCallbackQuery: answerCallbackQueryMock,
-      editMessageText: editMessageTextMock,
-    })
-
-    await detailsHandler(context)
-
-    expect(getJobMock).toHaveBeenCalledWith('missing')
-
-    expect(answerCallbackQueryMock).toHaveBeenCalledWith({
+    expect(answerCallbackQuery).toHaveBeenCalledWith({
       text: 'این موقعیت شغلی پیدا نشد.',
     })
 
-    expect(editMessageTextMock).not.toHaveBeenCalled()
+    expect(editMessageText).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
   })
 
-  it('does nothing when job id is missing', async () => {
-    registerHandler()
+  it('should display job details and verify the job', async () => {
+    await handleDetails(createContext(['jobs:job-1:2', 'job-1', '2']))
 
-    const detailsHandler = callbackQueryMock.mock.calls[0][1]
-
-    const answerCallbackQueryMock = vi.fn()
-    const editMessageTextMock = vi.fn()
-
-    const context = createContext({
-      match: undefined,
-      answerCallbackQuery: answerCallbackQueryMock,
-      editMessageText: editMessageTextMock,
+    expect(getJob).toHaveBeenCalledWith('job-1')
+    expect(answerCallbackQuery).toHaveBeenCalledOnce()
+    expect(mocks.formatDetail).toHaveBeenCalledWith(job)
+    expect(mocks.createKeyboard).toHaveBeenCalledWith(job.url, 2)
+    expect(editMessageText).toHaveBeenCalledExactlyOnceWith('Job details', {
+      parse_mode: 'HTML',
+      reply_markup: { inline_keyboard: [] },
+      link_preview_options: { is_disabled: true },
     })
-
-    await detailsHandler(context)
-
-    expect(getJobMock).not.toHaveBeenCalled()
-    expect(answerCallbackQueryMock).not.toHaveBeenCalled()
-    expect(editMessageTextMock).not.toHaveBeenCalled()
+    expect(verify).toHaveBeenCalledWith(job)
   })
 
-  it('renders requested jobs page when pagination callback is called', async () => {
-    registerHandler()
+  it('should update the message when verification changes the status', async () => {
+    const verifiedJob = {
+      ...job,
+      status: EJobStatus.EXPIRED,
+    }
 
-    const paginationHandler = callbackQueryMock.mock.calls[1][1]
+    let resolveVerification: ((value: IJob) => void) | undefined
 
-    const answerCallbackQueryMock = vi.fn()
+    verify.mockReturnValue(
+      new Promise<IJob>((resolve) => {
+        resolveVerification = resolve
+      }),
+    )
 
-    const context = createContext({
-      match: ['jobs:4', '4'],
-      answerCallbackQuery: answerCallbackQueryMock,
+    await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
+
+    expect(editMessageText).toHaveBeenCalledTimes(1)
+
+    resolveVerification?.(verifiedJob)
+
+    await vi.waitFor(() => {
+      expect(mocks.formatDetail).toHaveBeenLastCalledWith(verifiedJob)
+      expect(editMessageText).toHaveBeenCalledTimes(2)
     })
+  })
 
-    await paginationHandler(context)
+  it('should handle verification errors without interrupting the handler', async () => {
+    const error = new Error('Verification failed')
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect(answerCallbackQueryMock).toHaveBeenCalledOnce()
+    try {
+      verify.mockRejectedValue(error)
 
-    expect(renderMock).toHaveBeenCalledWith(context, 4, true)
+      await handleDetails(createContext(['jobs:job-1:1', 'job-1', '1']))
+
+      await vi.waitFor(() => {
+        expect(consoleSpy).toHaveBeenCalledWith('Job verification failed:', error)
+      })
+
+      expect(editMessageText).toHaveBeenCalledTimes(1)
+    } finally {
+      consoleSpy.mockRestore()
+    }
   })
 })

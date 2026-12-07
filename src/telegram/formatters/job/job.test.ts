@@ -1,102 +1,105 @@
-import { describe, expect, it } from 'vitest'
-import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
-import { JobFormatter } from './job.formatter'
-import { PAGINATION_LIMIT } from '../../constants'
+import { describe, expect, it, vi } from 'vitest'
 
-const createJob = (overrides: Partial<IJob> = {}): IJob => ({
+import { EContractType, EJobStatus, EProvider, type IJob } from '../../../types'
+import { CONTRACT_TYPE_MAP, JOB_STATUS_MAP, PAGINATION_LIMIT, PROVIDER_MAP } from '../../constants'
+import { JobFormatter } from './job.formatter'
+
+vi.mock('../../../utilities', () => ({
+  toJalali: vi.fn(() => '۱۴۰۵/۰۹/۱۷'),
+}))
+
+const job: IJob = {
   id: 'job-1',
-  title: 'Senior Frontend Engineer',
-  url: 'https://example.com/jobs/1',
+  title: 'Frontend Developer',
+  url: 'https://example.com/job/1',
+  provider: EProvider.JOB_VISION,
   contractType: EContractType.FULL_TIME,
-  provider: EProvider.JOB_IN_JA,
   status: EJobStatus.ACTIVE,
-  salary: '50 میلیون تومان',
-  postedAt: new Date('2026-09-20T10:00:00.000Z'),
-  company: {
-    fullName: 'Example Company',
+  postedAt: new Date(),
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  company: { fullName: 'Example Company' },
+  location: { country: 'Iran', province: 'Tehran' },
+  detail: {
+    id: 'detail-1',
+    applicationUrl: 'https://example.com/job/1',
+    description: 'Job description',
+    responsibilities: ['Develop applications'],
+    requirements: ['TypeScript'],
+    preferredQualifications: [],
+    skills: ['React', 'JavaScript'],
+    benefits: [],
   },
-  location: {
-    country: 'ایران',
-    province: 'تهران',
-  },
-  ...overrides,
-})
+}
 
 describe('JobFormatter', () => {
   const formatter = new JobFormatter()
 
-  describe('formatList', () => {
-    it('formats jobs with their title, company and contract type', () => {
-      const result = formatter.formatList(
-        [
-          createJob({
-            id: 'job-1',
-            title: 'Frontend Engineer',
-          }),
-          createJob({
-            id: 'job-2',
-            title: 'React Developer',
-          }),
-        ],
-        1,
-        3,
-      )
+  it('should format the job list correctly', () => {
+    const result = formatter.formatList([job], 1, 3)
 
-      expect(result).toContain('<b>1. Frontend Engineer</b>')
-      expect(result).toContain('<b>2. React Developer</b>')
-      expect(result).toContain('Example Company')
-      expect(result).toContain('صفحه 1 از 3')
-    })
-
-    it('continues job numbering based on the current page', () => {
-      const result = formatter.formatList(
-        [
-          createJob({
-            title: 'Frontend Engineer',
-          }),
-        ],
-        2,
-        5,
-      )
-
-      expect(result).toContain(`<b>${PAGINATION_LIMIT + 1}. Frontend Engineer</b>`)
-      expect(result).toContain('صفحه 2 از 5')
-    })
+    expect(result).toContain('<b>1. Frontend Developer</b>')
+    expect(result).toContain(job.company.fullName)
+    expect(result).toContain(CONTRACT_TYPE_MAP[job.contractType])
+    expect(result).toContain(PROVIDER_MAP[job.provider])
+    expect(result).toContain('۱۴۰۵/۰۹/۱۷')
+    expect(result).toContain('صفحه 1 از 3')
   })
 
-  describe('formatDetail', () => {
-    it('formats complete job details', () => {
-      const job = createJob()
-      const result = formatter.formatDetail(job)
+  it('should calculate job indexes based on the current page', () => {
+    const result = formatter.formatList([job, job], 2, 3)
 
-      expect(result).toContain('<b>💼 Senior Frontend Engineer</b>')
-      expect(result).toContain('🏢 شرکت: <b>Example Company</b>')
-      expect(result).toContain('📍 موقعیت: <b>ایران, تهران</b>')
-      expect(result).toContain('💰 حقوق: <b>50 میلیون تومان</b>')
-      expect(result).toContain('📄 نوع قرارداد:')
-      expect(result).toContain('📅 تاریخ انتشار:')
-      expect(result).toContain('🌐 منبع:')
+    expect(result).toContain(`<b>${PAGINATION_LIMIT + 1}. ${job.title}</b>`)
+
+    expect(result).toContain(`<b>${PAGINATION_LIMIT + 2}. ${job.title}</b>`)
+  })
+
+  it('should format an empty job list', () => {
+    const result = formatter.formatList([], 1, 0)
+
+    expect(result.trim()).toBe('صفحه 1 از 0')
+  })
+
+  it('should format job details and list attributes', () => {
+    const result = formatter.formatDetail(job)
+
+    expect(result).toContain(`<b>${job.title}</b>`)
+    expect(result).toContain('Job description')
+    expect(result).toContain('مسئولیت‌ها\n- Develop applications')
+    expect(result).toContain('نیازمندی‌ها\n- TypeScript')
+    expect(result).toContain('مهارت‌ها\n- React\n- JavaScript')
+    expect(result).toContain('📍 موقعیت: <b>Iran, Tehran</b>')
+  })
+
+  it('should omit empty optional attributes', () => {
+    const result = formatter.formatDetail(job)
+
+    expect(result).not.toContain('شرایط احراز')
+    expect(result).not.toContain('مزایا')
+    expect(result).not.toContain('💼 شیوه کار')
+    expect(result).not.toContain('📈 سابقه')
+    expect(result).toContain('📚 تحصیلات: <b>مهم نیست</b>')
+    expect(result).toContain('👨🏻‍💼 جنسیت: <b>مهم نیست</b>')
+  })
+
+  it('should display the expired job status', () => {
+    const result = formatter.formatDetail({
+      ...job,
+      status: EJobStatus.EXPIRED,
     })
 
-    it('shows unknown when salary is missing', () => {
-      const job = createJob({
-        salary: undefined,
-      })
+    expect(result).toContain(`📣 توجه: <b>${JOB_STATUS_MAP[EJobStatus.EXPIRED]}</b>`)
+  })
 
-      const result = formatter.formatDetail(job)
-      expect(result).toContain('💰 حقوق: <b>نامشخص</b>')
+  it('should format a job without details', () => {
+    const result = formatter.formatDetail({
+      ...job,
+      detail: undefined,
     })
 
-    it('does not show a status line for an active job', () => {
-      const result = formatter.formatDetail(createJob({ status: EJobStatus.ACTIVE }))
-
-      expect(result).not.toContain('این آگهی منقضی شده است')
-    })
-
-    it('shows the status line for an inactive job', () => {
-      const result = formatter.formatDetail(createJob({ status: EJobStatus.EXPIRED }))
-
-      expect(result).toContain('⛔ این آگهی منقضی شده است.')
-    })
+    expect(result).toContain(`<b>${job.title}</b>`)
+    expect(result).not.toContain('مسئولیت‌ها')
+    expect(result).not.toContain('نیازمندی‌ها')
+    expect(result).not.toContain('مهارت‌ها')
   })
 })

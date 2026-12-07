@@ -1,8 +1,7 @@
 import type { Locator } from 'playwright'
 import { EContractType, EProvider } from '../../../types'
-import type { ICompany, ICrawledJob, ILocation } from '../../../types'
+import type { ICompany, ICrawledJob, ICrawledJobDetail, ILocation } from '../../../types'
 import { TODAY } from '../../../constants'
-import { LOCATION_COUNTRY } from '../../constants'
 import {
   COMPANY_SELECTOR,
   JOB_ID_PATTERN,
@@ -10,17 +9,16 @@ import {
   LOCATION_SELECTOR,
   PART_TIME_SELECTOR,
   PASSED_DAYS_SELECTOR,
-  SALARY_CURRENCY,
-  SALARY_SELECTOR,
   TITLE_SELECTOR,
   YESTERDAY,
 } from './job-vision.constant'
 import type { IJobParserStrategy } from '../job.model'
 import { toEnglishDigits } from '../../utilities'
 import { convertDaysAgoToJalaliDate } from '../../../utilities'
+import { IRAN_LOCATION } from '../../constants'
 
 export class JobVisionParser implements IJobParserStrategy {
-  async parse(content: Locator): Promise<ICrawledJob | undefined> {
+  async parseSummary(content: Locator): Promise<ICrawledJob | undefined> {
     try {
       const href = await content.getAttribute('href')
       if (!href) {
@@ -35,9 +33,6 @@ export class JobVisionParser implements IJobParserStrategy {
       const locationAttribute = await this.getText(content.locator(LOCATION_SELECTOR))
       const location: ILocation = this.parseLocation(locationAttribute)
       const isPartTime = (await content.locator(PART_TIME_SELECTOR).count()) > 0
-      const salary = await this.getText(
-        content.locator(SALARY_SELECTOR, { hasText: SALARY_CURRENCY }),
-      )
 
       return {
         title: title.trim(),
@@ -45,13 +40,29 @@ export class JobVisionParser implements IJobParserStrategy {
         provider: EProvider.JOB_VISION,
         postedAt,
         contractType: isPartTime ? EContractType.PART_TIME : EContractType.FULL_TIME,
-        salary: salary.trim(),
         location,
         company,
       }
     } catch {
       // eslint-disable-next-line no-console
-      console.error(`Jobvision parser has been occurred an Error!`)
+      console.error(`JobVision parser has been occurred an Error!`)
+      return undefined
+    }
+  }
+
+  async parseDetail(content: Locator, url: string): Promise<ICrawledJobDetail | undefined> {
+    try {
+      const rawSalary = (await content.locator('.yn_price').textContent()) ?? ''
+
+      return {
+        salary: {
+          raw: rawSalary,
+        },
+        applicationUrl: url,
+      }
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`JobVision detail parser has been occurred an Error!`, { error })
       return undefined
     }
   }
@@ -88,10 +99,10 @@ export class JobVisionParser implements IJobParserStrategy {
     }
   }
 
-  // INFO: `Location` has no city column, so the card's city text lands in `province`; Jobinja fills the same field with a province.
+  // NOTE: `Location` has no city column, so the card's city text lands in `province`;
   private parseLocation(city: string): ILocation {
     return {
-      country: LOCATION_COUNTRY,
+      country: IRAN_LOCATION,
       province: city.trim(),
     }
   }

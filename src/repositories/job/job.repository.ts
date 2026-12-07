@@ -1,8 +1,15 @@
 import type { Prisma } from '@prisma/client'
-import { EJobStatus as EPrismaJobStatus, EProvider as EPrismaProvider } from '@prisma/client'
+import {
+  EJobStatus as EPrismaJobStatus,
+  EProvider as EPrismaProvider,
+  EGender as EPrismaGender,
+  EEducationLevel as EPrismaEducationLevel,
+  EWorkMode as EPrismaWorkMode,
+  EVisaSponsorship as EPrismaVisaSponsorship,
+} from '@prisma/client'
 import type { IJobRepository, IJobVerificationUpdate, PrismaJobType } from './job.model'
 import { prisma } from '../../database/prisma'
-import type { IJob, ICrawledJob, IJobFilter } from '../../types'
+import type { IJob, ICrawledJob, IJobFilter, ICrawledJobDetail, EProvider } from '../../types'
 import { EJobStatus, EProvider as EDomainProvider, EContractType } from '../../types'
 import { chunk } from '../../utilities'
 
@@ -51,11 +58,14 @@ const prismaJobStatusToDomainMap: Record<EPrismaJobStatus, EJobStatus> = {
 
 export class JobRepository implements IJobRepository {
   private convertICrawledJobToJobCreateInput(data: ICrawledJob): Prisma.JobCreateInput {
+    const { provider } = data
+
     return {
-      ...data,
-      salary: data.salary ?? null,
+      title: data.title,
+      url: data.url,
+      contractType: data.contractType,
       postedAt: data.postedAt ?? null,
-      provider: prismaProviderMap[data.provider],
+      provider: prismaProviderMap[provider],
       company: {
         connectOrCreate: {
           where: {
@@ -92,9 +102,8 @@ export class JobRepository implements IJobRepository {
       postedAt: data.postedAt ? new Date(data.postedAt) : undefined,
       provider: domainProviderMap[data.provider],
       status: prismaJobStatusToDomainMap[data.status],
-      createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
-      updatedAt: data.updatedAt ? new Date(data.updatedAt) : undefined,
-      salary: data.salary ?? undefined,
+      // createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
+      // updatedAt: data.updatedAt ? new Date(data.updatedAt) : undefined,
       company: {
         ...data.company,
         englishName: data.company.englishName ?? undefined,
@@ -110,12 +119,12 @@ export class JobRepository implements IJobRepository {
       update: {
         title: data.title,
         contractType: data.contractType,
-        salary: data.salary,
         postedAt: data.postedAt,
       },
       include: {
         company: true,
         location: true,
+        detail: true,
       },
     })
 
@@ -140,13 +149,10 @@ export class JobRepository implements IJobRepository {
         const prismaData = chunkItem.map((job) =>
           prisma.job.upsert({
             where: { url: job.url },
-
             create: this.convertICrawledJobToJobCreateInput(job),
-
             update: {
               title: job.title,
               contractType: job.contractType,
-              salary: job.salary,
               postedAt: job.postedAt,
             },
           }),
@@ -167,10 +173,77 @@ export class JobRepository implements IJobRepository {
     console.log('all chunks completed')
   }
 
+  async updateDetail(id: string, data: ICrawledJobDetail): Promise<IJob> {
+    const fields = {
+      description: data.description,
+      category: data.category,
+      gender: data.gender ? EPrismaGender[data.gender] : undefined,
+      responsibilities: data.responsibilities,
+      requirements: data.requirements,
+      preferredQualifications: data.preferredQualifications,
+      benefits: data.benefits,
+      skills: data.skills,
+      education: data.education ? EPrismaEducationLevel[data.education] : undefined,
+      workMode: data.workMode ? EPrismaWorkMode[data.workMode] : undefined,
+      visaSponsorship: data.visaSponsorship
+        ? EPrismaVisaSponsorship[data.visaSponsorship]
+        : undefined,
+      applicationUrl: data.applicationUrl,
+    }
+
+    const experience = data.experience
+      ? {
+          raw: data.experience.raw,
+          minYears: data.experience.minYears,
+          maxYears: data.experience.maxYears,
+        }
+      : undefined
+
+    const result = await prisma.job.update({
+      where: { id },
+      data: {
+        detail: {
+          upsert: {
+            create: {
+              ...fields,
+              ...(experience && {
+                experience: {
+                  create: experience,
+                },
+              }),
+            },
+            update: {
+              ...fields,
+              ...(experience && {
+                experience: {
+                  upsert: {
+                    create: experience,
+                    update: experience,
+                  },
+                },
+              }),
+            },
+          },
+        },
+      },
+      include: {
+        company: true,
+        location: true,
+        detail: {
+          include: {
+            experience: true,
+          },
+        },
+      },
+    })
+
+    return this.convertPrismaJobToIJob(result)
+  }
+
   async delete(id: string): Promise<IJob> {
     const result = await prisma.job.delete({
       where: { id },
-      include: { company: true, location: true },
+      include: { company: true, location: true, detail: true },
     })
     return this.convertPrismaJobToIJob(result)
   }
@@ -178,7 +251,7 @@ export class JobRepository implements IJobRepository {
   async findById(id: string): Promise<IJob | null> {
     const job = await prisma.job.findUnique({
       where: { id },
-      include: { company: true, location: true },
+      include: { company: true, location: true, detail: true },
     })
 
     if (!job) {
@@ -191,7 +264,7 @@ export class JobRepository implements IJobRepository {
   async findByUrl(url: string): Promise<IJob | null> {
     const job = await prisma.job.findUnique({
       where: { url },
-      include: { company: true, location: true },
+      include: { company: true, location: true, detail: true },
     })
 
     if (!job) {
@@ -207,7 +280,7 @@ export class JobRepository implements IJobRepository {
         provider: prismaProviderMap[provider],
       },
       orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
-      include: { company: true, location: true },
+      include: { company: true, location: true, detail: true },
     })
 
     if (!job) return null
@@ -218,7 +291,27 @@ export class JobRepository implements IJobRepository {
   async findAll(): Promise<IJob[]> {
     const jobs = await prisma.job.findMany({
       orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
-      include: { company: true, location: true },
+      include: { company: true, location: true, detail: true },
+    })
+
+    return jobs.map((job) => this.convertPrismaJobToIJob(job))
+  }
+
+  async findJobsWithoutDetail(provider: EProvider, count?: number): Promise<IJob[]> {
+    const jobs = await prisma.job.findMany({
+      where: {
+        detail: {
+          is: null,
+        },
+        provider: provider,
+      },
+      take: count,
+      orderBy: [{ postedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        company: true,
+        location: true,
+        detail: false,
+      },
     })
 
     return jobs.map((job) => this.convertPrismaJobToIJob(job))
@@ -234,6 +327,7 @@ export class JobRepository implements IJobRepository {
       include: {
         company: true,
         location: true,
+        detail: true,
       },
     })
 
