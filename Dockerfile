@@ -31,6 +31,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist/ ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+COPY changelog.md ./changelog.md
 
 RUN DATABASE_URL="postgresql://user:password@localhost:5432/job_seeker" \
     npx prisma generate

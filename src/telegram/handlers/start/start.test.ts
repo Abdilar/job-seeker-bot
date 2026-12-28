@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { APP_VERSION } from '../../../constants'
 import type { TelegramContextType } from '../../telegram.model'
 import { StartHandler } from './start.handler'
 
@@ -49,7 +50,9 @@ describe('StartHandler', () => {
 
     expect(replyMock).toHaveBeenCalledOnce()
     expect(replyMock).toHaveBeenCalledWith(
-      'به ربات جستجوی کار خوش آمدید! 👋\n\nبرای دیدن آخرین شغل‌ها از دستور /jobs استفاده کنید.',
+      `به ربات جستجوی کار خوش آمدید! 👋\n` +
+        `شما از ورژن ${APP_VERSION} استفاده می‌کنید. برای مشاهده تغییرات این ورژن از دستور /release استفاده کنید\n\n` +
+        'برای دیدن آخرین شغل‌ها از دستور /jobs استفاده کنید.',
     )
   })
 })
