@@ -85,6 +85,18 @@ jobs:
         run: |
           git checkout "${{ steps.release.outputs.version }}"
 
+      - name: Set release version in package.json
+        if: ${{ steps.release.outputs.version != '' }}
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.version }}
+        run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
+
+      - name: Generate changelog
+        if: ${{ steps.release.outputs.version != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/changelog.script.mjs
+
       - name: Prepare docker image name
         if: ${{ steps.release.outputs.version != '' }}
         id: image

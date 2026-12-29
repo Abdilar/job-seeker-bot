@@ -16,6 +16,8 @@ const {
   jobHandlerRegisterMock,
   jobFilterHandlerConstructorMock,
   jobFilterHandlerRegisterMock,
+  releaseHandlerConstructorMock,
+  releaseHandlerRegisterMock,
   consoleLogMock,
 } = vi.hoisted(() => {
   const useMock = vi.fn<(middleware: unknown) => void>()
@@ -54,6 +56,10 @@ const {
     jobFilterHandlerConstructorMock: vi.fn<(jobRenderer: unknown) => void>(),
 
     jobFilterHandlerRegisterMock: vi.fn<(bot: unknown) => void>(),
+
+    releaseHandlerConstructorMock: vi.fn<(releaseService: unknown) => void>(),
+
+    releaseHandlerRegisterMock: vi.fn<(bot: unknown) => void>(),
 
     consoleLogMock: vi.fn<(message: string) => void>(),
   }
@@ -105,6 +111,16 @@ vi.mock('./handlers', () => ({
       jobFilterHandlerRegisterMock(bot)
     }
   },
+
+  ReleaseHandler: class {
+    constructor(releaseService: unknown) {
+      releaseHandlerConstructorMock(releaseService)
+    }
+
+    register(bot: unknown): void {
+      releaseHandlerRegisterMock(bot)
+    }
+  },
 }))
 
 describe('TelegramBot', () => {
@@ -146,6 +162,8 @@ describe('TelegramBot', () => {
 
     expect(startHandlerRegisterMock).toHaveBeenCalledWith(botInstance)
 
+    expect(releaseHandlerRegisterMock).toHaveBeenCalledWith(botInstance)
+
     expect(jobHandlerRegisterMock).toHaveBeenCalledWith(botInstance)
 
     expect(jobFilterHandlerRegisterMock).toHaveBeenCalledWith(botInstance)
@@ -159,6 +177,8 @@ describe('TelegramBot', () => {
     expect(jobHandlerConstructorMock).toHaveBeenCalledOnce()
 
     expect(jobFilterHandlerConstructorMock).toHaveBeenCalledOnce()
+
+    expect(releaseHandlerConstructorMock).toHaveBeenCalledOnce()
   })
 
   it('starts bot and logs username when started', async () => {
