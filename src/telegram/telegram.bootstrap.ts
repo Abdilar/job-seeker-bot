@@ -1,8 +1,7 @@
 import { Bot, session } from 'grammy'
 import type { ITelegramBot, ITelegramSession, TelegramContextType } from './telegram.model'
 import { JobHandler, JobFilterHandler, ReleaseHandler, StartHandler } from './handlers'
-import type { IJobService, IJobVerificationService } from '../services'
-import { ReleaseService } from '../services'
+import { ReleaseService, type IJobService, type IJobVerificationService } from '../services'
 import type { IJobRenderer } from './renders'
 import { JobRenderer } from './renders'
 
